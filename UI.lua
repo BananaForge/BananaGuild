@@ -660,7 +660,7 @@ local TEXT_GROUPS = {
 	{ "grp_stand", { "standAll", "standHeal", "standTank", "standDps", "standClass", "standMix" } },
 	{ "grp_greet", { "welcomeRec", "welcome" } },
 	{ "grp_prospects", { "repliesDE", "repliesEN", "contactDE", "contactEN", "funny" } },
-	{ "grp_members", { "askAll", "askProf", "askSpec", "askTwink", "promoBank" } },
+	{ "grp_members", { "askAll", "askProf", "askSpec", "askTwink", "promoBank", "raiderHint", "raiderUp" } },
 }
 local FIRST_TEXT = "recruit"
 
@@ -682,6 +682,7 @@ local TEXT_PH = {
 	funny = { "{name}" },
 	askAll = { "{name}", "{guild}" }, askProf = { "{name}", "{guild}" }, askSpec = { "{name}", "{guild}" }, askTwink = { "{name}", "{guild}" },
 	promoBank = { "{name}", "{discord}" },
+	raiderHint = { "{name}", "{raids}", "{discord}" }, raiderUp = { "{name}", "{raids}", "{discord}" },
 }
 
 -- example values for the preview under the editor
@@ -731,7 +732,7 @@ local function BuildTexts(p)
 			local k = kinds[i] -- Lua 5.0: closures share the loop variable, so copy it into a local
 			local b = CreateFrame("Button", NextName("Side"), p)
 			b:SetWidth(172)
-			b:SetHeight(13)
+			b:SetHeight(12)
 			b:SetPoint("TOPLEFT", p, "TOPLEFT", 0, y)
 			b.bg = b:CreateTexture(nil, "BACKGROUND")
 			b.bg:SetAllPoints(b)
@@ -745,7 +746,7 @@ local function BuildTexts(p)
 			b:SetScript("OnEnter", function() if UI.textSel ~= this.kind then this.bg:SetTexture(1, 1, 1, 0.08) end end)
 			b:SetScript("OnLeave", function() if UI.textSel ~= this.kind then this.bg:SetTexture(1, 0.82, 0, 0) end end)
 			p.side[k] = b
-			y = y - 13
+			y = y - 12
 		end
 		y = y - 2
 	end
@@ -1158,7 +1159,7 @@ local function BuildMembers(p)
 	-- detail panel: everything comes from the guild note, the note window edits it
 	local d = CreateFrame("Frame", NextName("Detail"), p)
 	d:SetWidth(246)
-	d:SetHeight(322)
+	d:SetHeight(348)
 	d:SetPoint("TOPLEFT", p, "TOPLEFT", 350, -54)
 	BG.Backdrop(d, false)
 	p.detail = d
@@ -1223,6 +1224,9 @@ local function BuildMembers(p)
 	p.promoBtn = BG.MakeButton(d, NextName("Btn"), 222, 22, "")
 	p.promoBtn:SetPoint("TOPLEFT", d, "TOPLEFT", 12, -232)
 	p.promoBtn:SetScript("OnClick", function() BG.Promo.Open() end)
+	p.raiderBtn = BG.MakeButton(d, NextName("Btn"), 222, 22, "")
+	p.raiderBtn:SetPoint("TOPLEFT", d, "TOPLEFT", 12, -316)
+	p.raiderBtn:SetScript("OnClick", function() BG.Raider.Open("promote") end)
 
 	-- marked members (checkboxes in the list): change the rank of several at once
 	p.markInfo = d:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -1278,6 +1282,7 @@ local function BuildMembers(p)
 		UI.LoadRankFilter()
 		UI.LoadDetail()
 		UI.UpdatePromoButton()
+		UI.UpdateRaiderButton()
 		UI.UpdateMarkInfo()
 	end
 end
@@ -1507,6 +1512,16 @@ function UI.UpdatePromoButton()
 	local n = 0
 	if (BG.Roster.scans or 0) > 0 and BG.db.promo.enabled and BG.Promo.Steps() then n = table.getn(BG.Promo.Due(false)) end
 	p.promoBtn:SetText(BG.T("btn_promote_open", n))
+end
+
+function UI.UpdateRaiderButton()
+	local p = panels.members
+	if not p or not p.raiderBtn or not BG.Raider then return end
+	local n = 0
+	if (BG.Roster.scans or 0) > 0 and BG.db.raider.enabled and BG.Raider.Valid() then
+		n = table.getn(BG.Raider.PromoteList())
+	end
+	p.raiderBtn:SetText(BG.T("rdr_btn_check", n))
 end
 
 function UI.LoadDetail()

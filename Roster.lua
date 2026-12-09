@@ -103,6 +103,7 @@ local function Scan()
 	if BG.Data then BG.Data.OnRoster() end
 	if BG.NoteWin then BG.NoteWin.OnRoster() end
 	if BG.Promo then BG.Promo.OnRoster() end
+	if BG.Raider then BG.Raider.OnRoster() end
 	if BG.Stats then BG.Stats.OnRoster() end
 	if BG.UI and BG.UI.Refresh then BG.UI.Refresh("members") BG.UI.Refresh("addons") end
 end

@@ -3,6 +3,17 @@
 Die Version steht in `BananaGuild.toc` (`## Version`) und wird im Fenster rechts unten angezeigt.
 Bei jeder Änderung am Addon wird sie hochgezählt.
 
+## 2.7.0
+- **Neu: Raider Check.** Wie der Neuling Check, aber für die Raids. BananaGuild zählt pro Charakter, wie oft er mitgeraidet hat, und hilft bei zwei Schritten:
+  - **Ab dem 2. Raid:** Alle Offiziere, die online sind, bekommen ein Popup "Raider Check: anflüstern". Ein Klick auf **Alle anflüstern** schickt allen Mitgliedern unter dem Rang Raider, die gerade online sind, eine kurze Flüster-Nachricht: bitte den Raid-Charakter im Discord-Channel "Raider Main festlegen" eintragen. Jede Person wird nur **einmal** angeflüstert (wird unter den Offizieren abgeglichen). Wer offline ist, wird später gefragt. Ist niemand zum Anflüstern übrig, erscheint auch kein Popup.
+  - **Ab dem 4. Raid:** Mitglieder auf dem Rang Member erscheinen im Raider Check und lassen sich mit einem Klick (oder "Alle befördern", mit zweitem Klick zur Bestätigung) zum **Raider** befördern. Das Popup dazu kommt einmal pro Tag und nur bei Offizieren mit Beförderungsrecht. Unabhängig von Wochentag und Datum, Aussetzer zählen nicht gegen den Spieler.
+  - Neuer Knopf **Raider Check (N)** im Reiter Mitglieder (unter "Neuling Check"), Fenster mit Reitern *Befördern*, *Anflüstern*, *Einstellungen*. `/bgd raider` öffnet es.
+- **Datenquelle:** der Raid-Verlauf von BananaLoot (`BananaLoot_DB.raidHistory`), den BananaGuild beim Raid-Leiter lokal liest. Dafür muss BananaLoot nicht geändert werden. Rückwirkend zählen die letzten bis zu 50 aufgezeichneten Raids dieses Rechners. Ein Raid zählt ab **60 Minuten** Dauer (einstellbar); zwei Aufzeichnungen desselben Raids (Start weniger als eine Stunde auseinander) werden zusammengeführt. Die Raids werden zwischen den Offizieren abgeglichen (Nachrichten `RD`, `RH`, `RQ`, `RA`), neue Offiziere holen sich den Stand beim Login.
+- **Einstellungen (Raider Check > Einstellungen):** ein/aus, Anflüstern ein/aus, Glückwunsch-Flüstern nach der Beförderung (aus), Anflüstern ab 2 Raids, Beförderung ab 4 Raids, Mindestdauer 60 Minuten, Startrang (Member) und Zielrang (Raider).
+- **Texte:** zwei neue Textsorten in der Gruppe "Mitglieder": *Raider Hinweis* (3 Varianten, Platzhalter `{name}` `{raids}` `{discord}`) und *Raider Glückwunsch*.
+- **Testcharakter:** unter Einstellungen steht ein Testcharakter (Standard Lythraceae). Die Knöpfe "Auf 2 Raids", "Auf 4 Raids" und "Zurücksetzen" setzen seine Raid-Zahl von Hand (nur auf diesem Rechner), damit sich Flüstern und Beförderung ausprobieren lassen. Auch per `/bgd raider test Name 4`.
+- Die Textliste im Reiter Texte ist eine Zeile enger gesetzt, damit die zwei neuen Textsorten hineinpassen. Neue Datei `Raider.lua` (Neustart von WoW nötig). Selbsttest prüft die Raider-Check-Ränge.
+
 ## 2.6.2
 - **Fix: Haken in "Unser Stand" ließen sich nicht mehr entfernen.** Ursache war die Lua-Schreibweise `(a == b) and nil or c`, die immer `c` ergibt. Jetzt nimmt ein zweiter Klick mit derselben Maustaste den Haken weg, Gold und Rot lassen sich wechseln.
 - **Fix: Die Legende (Gold/Rot) überdeckte die dritte Raid-Reihe.** Das Fenster ist etwas höher, die Legende steht unter den Raids.

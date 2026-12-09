@@ -54,7 +54,7 @@ function ST.Run()
 	if string.lower(folder) == "bananaguild" then Add("OK", BG.T("st_folder"), "Interface\\AddOns\\" .. folder)
 	else Add("WARN", BG.T("st_folder"), BG.T("st_folder_bad", folder)) end
 	local missing = {}
-	for _, f in ipairs({ "BananaPresence", "Locale", "Core", "Notes", "Presence", "Roster", "Alerts", "NoteWin", "Promote", "Stats", "Inactive", "Activity", "Recruit", "Stand", "UI", "SelfTest" }) do
+	for _, f in ipairs({ "BananaPresence", "Locale", "Core", "Notes", "Presence", "Roster", "Alerts", "NoteWin", "Promote", "Raider", "Stats", "Inactive", "Activity", "Recruit", "Stand", "UI", "SelfTest" }) do
 		if not (BG.files and BG.files[f]) then table.insert(missing, f) end
 	end
 	if table.getn(missing) > 0 then Add("FAIL", BG.T("st_files"), table.concat(missing, ", "))
@@ -159,6 +159,12 @@ function ST.Run()
 	local iv = tonumber(db.recruit.interval) or 0
 	if iv < 3 then Add("WARN", BG.T("st_interval"), BG.T("st_interval_low", iv))
 	else Add("OK", BG.T("st_interval"), iv .. " min") end
+
+	-- 9a. raider check
+	if BG.Raider and db.raider then
+		if BG.Raider.Valid() then Add("OK", BG.T("rdr_title"), BG.T("rdr_selftest_ok", table.getn(db.raider.raids)))
+		else Add("WARN", BG.T("rdr_title"), BG.T("rdr_bad_ranks")) end
+	end
 
 	-- 9b. guild notes + promotion
 	do

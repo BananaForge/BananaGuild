@@ -188,6 +188,10 @@ local DEFAULTS = {
 	-- inactive members: offline for at least "days" -> set to rank "rank"; offline for "kickDays" -> may be removed
 	inactive = { days = 30, kickDays = 90, rank = "Inaktiv" },
 	promo = { enabled = true, inactiveDays = 20, onlinePopup = true, bankWhisper = true, weeks = 2, from = "Initiant", to = "Member", snooze = {}, day = "" },
+	-- raider check (Raider.lua): raids per character (from the raid history of BananaLoot, shared between the officers),
+	-- whisper from 'hintRaids' raids on, promotion from 'minRaids' raids on; a raid counts from 'minMinutes' minutes
+	raider = { enabled = true, hintWhisper = true, upWhisper = false, hintRaids = 2, minRaids = 4, minMinutes = 60,
+		from = "Member", rank = "Raider", testChar = "Lythraceae", day = "", raids = {}, hinted = {}, manual = {} },
 	sync = { accept = true, trustRank = 2 },
 	minimap = { angle = 200 },
 	texts = {},
@@ -222,12 +226,12 @@ end
 
 BG.TEXT_NAMES = {}
 -- every kind has exactly 5 variants; one chat message per variant
-BG.VARIANT_KINDS = { "recruit", "welcome", "welcomeRec", "funny", "repliesDE", "repliesEN", "contactDE", "contactEN", "askProf", "askSpec", "askTwink", "askAll", "promoBank",
+BG.VARIANT_KINDS = { "recruit", "welcome", "welcomeRec", "funny", "repliesDE", "repliesEN", "contactDE", "contactEN", "askProf", "askSpec", "askTwink", "askAll", "promoBank", "raiderHint", "raiderUp",
 	"recruitOne", "recruitFew", "recruitMany", "recruitRole", "recruitMix",
 	"standAll", "standHeal", "standTank", "standDps", "standClass", "standMix" }
 BG.VARIANTS = 5
 -- welcome (role play) has 20 variants, welcomeRec (recruiter, with Discord) 30
-BG.VARIANT_COUNT = { welcome = 20, welcomeRec = 30, promoBank = 3,
+BG.VARIANT_COUNT = { welcome = 20, welcomeRec = 30, promoBank = 3, raiderHint = 3, raiderUp = 3,
 	recruitOne = 10, recruitFew = 10, recruitMany = 10, recruitRole = 10, recruitMix = 10,
 	standAll = 30, standHeal = 30, standTank = 30, standDps = 30, standClass = 30, standMix = 30 }
 function BG.VariantCount(kind) return BG.VARIANT_COUNT[kind] or BG.VARIANTS end
@@ -817,7 +821,7 @@ local function Slash(msg)
 		if not BG.booted then pcall(Boot, nil) end
 		if not BG.loaded then
 			local missing = {}
-			for _, f in ipairs({ "BananaPresence", "Locale", "Core", "Notes", "Presence", "Roster", "Alerts", "NoteWin", "Promote", "Stats", "Inactive", "Activity", "Recruit", "Stand", "UI", "SelfTest" }) do
+			for _, f in ipairs({ "BananaPresence", "Locale", "Core", "Notes", "Presence", "Roster", "Alerts", "NoteWin", "Promote", "Raider", "Stats", "Inactive", "Activity", "Recruit", "Stand", "UI", "SelfTest" }) do
 				if not (BG.files and BG.files[f]) then table.insert(missing, f) end
 			end
 			DEFAULT_CHAT_FRAME:AddMessage("|cffff5555[BananaGuild] not initialised.|r folder=" .. tostring(BG.folder)
@@ -860,6 +864,9 @@ local function Slash(msg)
 			local lines = BananaActivity.Dump(st)
 			for i = 1, table.getn(lines) do BG.Print(lines[i]) end
 		end
+	elseif cmd == "raider" then
+		-- /bgd raider (window) | /bgd raider test [Name] [Raids] | /bgd raider import | /bgd raider sync
+		BG.Raider.Slash(rest)
 	elseif cmd == "lang" then
 		BG.SetLang(string.lower(rest) == "en" and "en" or "de")
 	else
