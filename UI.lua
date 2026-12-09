@@ -15,7 +15,7 @@ local locList = {}     -- { widget, key, kind }
 local loaders = {}     -- panelKey -> list of widgets with :Load()
 UI.current = nil
 
-local TABS = { "addons", "recruit", "scanner", "texts", "members", "activity", "log", "settings" }
+local TABS = { "addons", "recruit", "scanner", "texts", "members", "raids", "activity", "log", "settings" }
 
 --------------------------------------------------------------------- helpers
 
@@ -2310,7 +2310,14 @@ local function BuildActivity(p)
 	p.refresh = function() p.relabel() UI.UpdateActivity() end
 end
 
+UI.MakeList = MakeList   -- used by RaidTab.lua
+
+local function BuildRaids(p)
+	if BG.RaidTab then BG.RaidTab.Build(p) end
+end
+
 local BUILDERS = {
+	raids = BuildRaids,
 	addons = BuildAddons, recruit = BuildRecruit, scanner = BuildScanner, texts = BuildTexts,
 	members = BuildMembers, activity = BuildActivity, log = BuildLog, settings = BuildSettings, selftest = BuildSelfTest,
 }

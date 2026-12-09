@@ -3,6 +3,14 @@
 Die Version steht in `BananaGuild.toc` (`## Version`) und wird im Fenster rechts unten angezeigt.
 Bei jeder Änderung am Addon wird sie hochgezählt.
 
+## 2.8.0
+- **Neu: Reiter "Raids & Teilnehmer"** (links unter "Mitglieder & Twinks"). Alles, was BananaLoot zu den Raids weiß, zum Auswerten:
+  - **Ansicht "Raids":** jeder aufgezeichnete Raid, neueste zuerst, mit Datum (Wochentag), Uhrzeit, **Ort** (Name des Raids), Dauer und Teilnehmerzahl. Raids unter der Mindestdauer sind grau. Rechts steht der gewählte Raid: Start und Ende, Ort, Dauer, Teilnehmer (mit Rang oder "Gast" und der Raid-Zahl des Spielers, in Klassenfarbe), der **Loot** (Item, Gewinner, Art MS/OS/TM/RR/SR), die **Raid Rolls** und wie viele SR+ erhöht wurden.
+  - **Ansicht "Spieler":** jeder, der je in einem Raid war, mit Rang, Raid-Zahl (grau dahinter "+2" = zu kurze Raids) und letztem Raid. Sortierung per Knopf (Raids, Name, Letzter Raid, Rang), Haken "Nur Gildenmitglieder". Rechts: Rang, Stufe, erster und letzter Raid, **alle Raids dieses Spielers** mit Ort und Dauer und **der Loot, den er bekommen hat**.
+  - Ein Klick auf einen Namen im Raid springt zum Spieler, ein Klick auf einen Raid beim Spieler springt zum Raid.
+- **Datenquelle und Abgleich:** wie beim Raider Check der Raid-Verlauf von BananaLoot, jetzt zusätzlich mit **Ort, Loot (aus dem Loot-Log, was in den Zeitraum des Raids fällt), Raid Rolls und SR+ erhöht**. Das wird unter den Offizieren mit abgeglichen (neue Nachrichten `RM`, `RL`, `RR`; 2.7.0-Clients ignorieren sie). Für alte Raids ist der Ort unbekannt: **BananaLoot 3.76** speichert den Namen des Raids ab jetzt im Verlauf (ohne etwas anzuzeigen).
+- Neue Datei `RaidTab.lua` (Neustart von WoW nötig).
+
 ## 2.7.0
 - **Neu: Raider Check.** Wie der Neuling Check, aber für die Raids. BananaGuild zählt pro Charakter, wie oft er mitgeraidet hat, und hilft bei zwei Schritten:
   - **Ab dem 2. Raid:** Alle Offiziere, die online sind, bekommen ein Popup "Raider Check: anflüstern". Ein Klick auf **Alle anflüstern** schickt allen Mitgliedern unter dem Rang Raider, die gerade online sind, eine kurze Flüster-Nachricht: bitte den Raid-Charakter im Discord-Channel "Raider Main festlegen" eintragen. Jede Person wird nur **einmal** angeflüstert (wird unter den Offizieren abgeglichen). Wer offline ist, wird später gefragt. Ist niemand zum Anflüstern übrig, erscheint auch kein Popup.

@@ -50,8 +50,43 @@ end
 
 --------------------------------------------------------------------- raid records
 
+-- text that travels in the sync messages: none of the separators ; ^ ~ | may be in it
+local function Clean(s)
+	s = tostring(s or "")
+	s = string.gsub(s, "[;^~|]", " ")
+	return s
+end
+
+-- optional extra data of a raid: place (name of the raid), raised (SR+ raised), rr (raid rolls per player).
+-- Existing values are only filled in or increased, never replaced. Returns true when something changed
+local function MergeExtra(rec, extra)
+	if not extra then return false end
+	local changed = false
+	if extra.place and extra.place ~= "" and (rec.place == nil or rec.place == "") then rec.place = extra.place changed = true end
+	if extra.raised and extra.raised > (rec.raised or 0) then rec.raised = extra.raised changed = true end
+	if extra.rr then
+		rec.rr = rec.rr or {}
+		for nm, v in pairs(extra.rr) do
+			if (rec.rr[nm] or 0) < v then rec.rr[nm] = v changed = true end
+		end
+	end
+	return changed
+end
+
+-- adds one loot line { ts, item, winner, pool } to a raid; false when it is there already
+function Rdr.AddLoot(rec, e)
+	rec.loot = rec.loot or {}
+	for i = 1, table.getn(rec.loot) do
+		local l = rec.loot[i]
+		if l.ts == e.ts and l.winner == e.winner and l.item == e.item then return false end
+	end
+	table.insert(rec.loot, e)
+	table.sort(rec.loot, function(a, b) return a.ts < b.ts end)
+	return true
+end
+
 -- adds one raid (or merges it into the record that starts less than an hour away). Returns changed, record
-function Rdr.AddRaid(t, mins, names)
+function Rdr.AddRaid(t, mins, names, extra)
 	local list = R().raids
 	t = math.floor(t)
 	mins = math.floor(mins or 0)
@@ -64,11 +99,13 @@ function Rdr.AddRaid(t, mins, names)
 			end
 			if mins > (r.d or 0) then r.d = mins changed = true end
 			if t < r.t then r.t = t changed = true end
+			if MergeExtra(r, extra) then changed = true end
 			return changed, r
 		end
 	end
 	local rec = { t = t, d = mins, n = {} }
 	for nm in pairs(names) do rec.n[nm] = true end
+	MergeExtra(rec, extra)
 	table.insert(list, rec)
 	table.sort(list, function(a, b) return a.t < b.t end)
 	while table.getn(list) > MAX_RAIDS do table.remove(list, 1) end
@@ -105,10 +142,69 @@ function Rdr.Count(name)
 	return e and e.n or 0
 end
 
--- raids of BananaLoot (BananaLoot_DB.raidHistory) -> our records. Returns the number of new / changed raids
+-- does the raid count (long enough)?
+function Rdr.Counts1(rec)
+	return (rec.d or 0) >= (tonumber(R().minMinutes) or 60)
+end
+
+-- all raid records, newest first (the tab "Raids")
+function Rdr.RaidsNewestFirst()
+	local out = {}
+	local list = R().raids
+	for i = table.getn(list), 1, -1 do table.insert(out, list[i]) end
+	return out
+end
+
+-- everybody who was ever in a recorded raid: name -> { n = counted raids, short = raids that were too short, last, first, manual }
+function Rdr.PlayerStats()
+	local out = {}
+	local counts = Rdr.Counts()
+	local list = R().raids
+	for i = 1, table.getn(list) do
+		local rec = list[i]
+		for nm in pairs(rec.n) do
+			local e = out[nm]
+			if not e then e = { n = 0, short = 0, last = 0, first = 0, manual = 0 } out[nm] = e end
+			if not Rdr.Counts1(rec) then e.short = e.short + 1 end
+			if rec.t > e.last then e.last = rec.t end
+			if e.first == 0 or rec.t < e.first then e.first = rec.t end
+		end
+	end
+	for nm, e in pairs(out) do
+		local c = counts[nm]
+		e.n = c and c.n or 0
+		e.manual = c and c.manual or 0
+	end
+	return out
+end
+
+-- time of a BananaLoot log line (ts, or the text "dd.mm.yyyy hh:mm")
+local function LogTime(e)
+	if e.ts then return e.ts end
+	if not e.time then return nil end
+	local _, _, d, m, y, h, mi = string.find(e.time, "^(%d+)%.(%d+)%.(%d+) (%d+):(%d+)$")
+	if not d then return nil end
+	local ok, t = pcall(time, { year = tonumber(y), month = tonumber(m), day = tonumber(d), hour = tonumber(h), min = tonumber(mi) })
+	if ok and type(t) == "number" then return t end
+	return nil
+end
+
+-- name of the raid: stored with the raid since BananaLoot 3.76, else the setup name of the raid key
+local function PlaceOf(rec)
+	if type(rec.raidName) == "string" and rec.raidName ~= "" then return Clean(rec.raidName) end
+	if rec.raidKey and BananaLoot and BananaLoot.GetSetupRaidName then
+		local ok, nm = pcall(BananaLoot.GetSetupRaidName, BananaLoot, rec.raidKey)
+		if ok and type(nm) == "string" and nm ~= "" then return Clean(nm) end
+	end
+	return nil
+end
+
+-- raids of BananaLoot (BananaLoot_DB.raidHistory + the loot log) -> our records. Returns the number of new / changed raids
 function Rdr.ImportLoot()
 	local h = BananaLoot_DB and BananaLoot_DB.raidHistory
 	if type(h) ~= "table" then return 0 end
+	local log = BananaLoot_DB.log
+	if type(log) ~= "table" then log = {} end
 	local added = 0
 	local isOff = IsOfficer()
 	for i = 1, table.getn(h) do
@@ -121,7 +217,25 @@ function Rdr.ImportLoot()
 				local nm = BG.NormName(rec.attendees[j])
 				if nm ~= "" then set[nm] = true end
 			end
-			local changed, r = Rdr.AddRaid(rec.startTime, secs / 60, set)
+			local extra = { place = PlaceOf(rec), raised = tonumber(rec.raisedCount) or 0 }
+			if type(rec.rr) == "table" then
+				extra.rr = {}
+				for nm, v in pairs(rec.rr) do
+					if tonumber(v) and tonumber(v) > 0 then extra.rr[BG.NormName(nm)] = tonumber(v) end
+				end
+			end
+			local changed, r = Rdr.AddRaid(rec.startTime, secs / 60, set, extra)
+			-- the awards of the loot log that fall into the raid
+			local endT = tonumber(rec.endTime) or (rec.startTime + secs)
+			for k = 1, table.getn(log) do
+				local e = log[k]
+				local ts = type(e) == "table" and e.winner and LogTime(e)
+				if ts and ts >= rec.startTime - 60 and ts <= endT + 60 then
+					if Rdr.AddLoot(r, { ts = ts, item = Clean(e.item), winner = BG.NormName(e.winner), pool = Clean(e.pool or "SR") }) then
+						changed = true
+					end
+				end
+			end
 			if changed then
 				added = added + 1
 				if isOff then Rdr.Queue(r) end
@@ -136,7 +250,8 @@ local function LootSig()
 	if type(h) ~= "table" then return "none" end
 	local n = table.getn(h)
 	local last = h[n]
-	return n .. ":" .. tostring(last and last.startTime or 0) .. ":" .. tostring(last and last.endTime or 0)
+	local log = BananaLoot_DB.log
+	return n .. ":" .. tostring(last and last.startTime or 0) .. ":" .. tostring(last and last.endTime or 0) .. ":" .. (type(log) == "table" and table.getn(log) or 0)
 end
 
 function Rdr.CheckLoot(force)
@@ -163,12 +278,37 @@ local function Chunks(rec)
 	return out
 end
 
--- one message per chunk of names: RD;start;minutes;name,name,...
+-- a whole raid in messages: RD;start;minutes;name,name,...   (names)
+--                            RM;start;minutes;raised;place   (SR+ raised, name of the raid)
+--                            RL;start;ts~winner~pool~item^ts~...   (loot, several per message)
+--                            RR;start;name:count,name:count   (raid rolls)
 function Rdr.Queue(rec)
 	local ch = Chunks(rec)
 	for i = 1, table.getn(ch) do
 		table.insert(Rdr.outq, { "RD", rec.t, rec.d or 0, ch[i] })
 	end
+	table.insert(Rdr.outq, { "RM", rec.t, rec.d or 0, tonumber(rec.raised) or 0, Clean(rec.place or "") })
+	local cur = ""
+	for i = 1, table.getn(rec.loot or {}) do
+		local l = rec.loot[i]
+		local part = l.ts .. "~" .. Clean(l.winner) .. "~" .. Clean(l.pool) .. "~" .. Clean(l.item)
+		if cur ~= "" and string.len(cur) + string.len(part) + 1 > 190 then
+			table.insert(Rdr.outq, { "RL", rec.t, cur })
+			cur = ""
+		end
+		if cur == "" then cur = part else cur = cur .. "^" .. part end
+	end
+	if cur ~= "" then table.insert(Rdr.outq, { "RL", rec.t, cur }) end
+	cur = ""
+	for nm, v in pairs(rec.rr or {}) do
+		local part = nm .. ":" .. v
+		if cur ~= "" and string.len(cur) + string.len(part) + 1 > 190 then
+			table.insert(Rdr.outq, { "RR", rec.t, cur })
+			cur = ""
+		end
+		if cur == "" then cur = part else cur = cur .. "," .. part end
+	end
+	if cur ~= "" then table.insert(Rdr.outq, { "RR", rec.t, cur }) end
 end
 
 local function QueueHinted(names)
@@ -184,9 +324,9 @@ local function QueueHinted(names)
 end
 
 BG.OnLogin(function()
-	BG.Ticker("raiderq", 0.7, function()
+	BG.Ticker("raiderq", 0.6, function()
 		local m = table.remove(Rdr.outq, 1)
-		if m then BG.Send(m[1], m[2], m[3], m[4]) end
+		if m then BG.Send(m[1], m[2], m[3], m[4], m[5]) end
 	end)
 end)
 
@@ -200,6 +340,43 @@ BG.OnComm("RD", function(sender, p)
 		if nm ~= "" then set[nm] = true end
 	end
 	local changed = Rdr.AddRaid(t, d or 0, set)
+	if changed then Rdr.Refresh() end
+end)
+
+BG.OnComm("RM", function(sender, p)
+	if not SenderOk(sender) then return end
+	local t = tonumber(p[1])
+	if not t then return end
+	local changed = Rdr.AddRaid(t, tonumber(p[2]) or 0, {}, { place = p[4], raised = tonumber(p[3]) or 0 })
+	if changed then Rdr.Refresh() end
+end)
+
+BG.OnComm("RL", function(sender, p)
+	if not SenderOk(sender) or not p[2] or p[2] == "" then return end
+	local t = tonumber(p[1])
+	if not t then return end
+	local _, rec = Rdr.AddRaid(t, 0, {})
+	local changed = false
+	for _, part in ipairs(BG.SplitBy(p[2], "^")) do
+		local f = BG.SplitBy(part, "~")
+		local ts = tonumber(f[1])
+		if ts and f[2] and f[2] ~= "" and f[4] then
+			if Rdr.AddLoot(rec, { ts = ts, winner = BG.NormName(f[2]), pool = f[3] or "", item = f[4] }) then changed = true end
+		end
+	end
+	if changed then Rdr.Refresh() end
+end)
+
+BG.OnComm("RR", function(sender, p)
+	if not SenderOk(sender) or not p[2] or p[2] == "" then return end
+	local t = tonumber(p[1])
+	if not t then return end
+	local rr = {}
+	for _, part in ipairs(BG.SplitBy(p[2], ",")) do
+		local _, _, nm, v = string.find(part, "^(.-):(%d+)$")
+		if nm and nm ~= "" then rr[BG.NormName(nm)] = tonumber(v) end
+	end
+	local changed = Rdr.AddRaid(t, 0, {}, { rr = rr })
 	if changed then Rdr.Refresh() end
 end)
 
@@ -726,6 +903,7 @@ end
 
 function Rdr.Refresh()
 	if BG.UI and BG.UI.UpdateRaiderButton then BG.UI.UpdateRaiderButton() end
+	if BG.UI and BG.UI.Refresh then BG.UI.Refresh("raids") end
 	if not win or not win:IsShown() then return end
 	local r = R()
 	win.title:SetText(GOLD .. BG.T("rdr_title") .. "|r")
