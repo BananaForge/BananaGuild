@@ -3,6 +3,9 @@
 Die Version steht in `BananaGuild.toc` (`## Version`) und wird im Fenster rechts unten angezeigt.
 Bei jeder Änderung am Addon wird sie hochgezählt.
 
+## 2.9.1
+- **Raid nachtragen: alle mit einer Reservierung sind dabei.** Als Teilnehmer werden jetzt alle Spieler vorbereitet (und angehakt), die für den Raid des Abends einen SR gesetzt haben: aus dem Live-Stand des gewählten Raids, aus dem gesicherten Stand eines nicht gewählten Raids und aus der SR-Liste, die über den Raid-Code hereingekommen ist.
+
 ## 2.9.0
 - **Neu: "Raid nachtragen ..." im Reiter Raids & Teilnehmer** (nur Offiziere). Wird in BananaLoot Beute vergeben, ohne dass "Raid starten / beenden" benutzt wurde, steht sie im Beute-Log, aber in keinem Raid, und der Raid fehlt in der Raid-Zählung. Der Knopf (mit der Zahl der betroffenen Abende) öffnet ein Fenster: Die Beute-Einträge werden zu **Abenden** zusammengefasst (Pause bis 90 Minuten, mindestens 3 Einträge, nicht schon von einem Raid abgedeckt). Pro Abend sind **Ort** (aus dem vorbereiteten Raid von BananaLoot, zum Beispiel "Zul'Gurub") und **Teilnehmer** vorbereitet: Gewinner der Beute, Spieler mit Reservierung, du als Raidleiter und deine aktuelle Raidgruppe. Du kannst den Ort ändern, Haken setzen oder entfernen und Namen von Hand hinzufügen. "Als Raid eintragen" legt den Raid samt Beute an und schickt ihn an die anderen Offiziere, "Abend ignorieren" blendet ihn aus.
 - Ein nachgetragener Raid zählt wie jeder andere (ab der Mindestdauer, Raider Check, Raids & Teilnehmer).

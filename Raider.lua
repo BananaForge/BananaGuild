@@ -330,11 +330,28 @@ function Rdr.EveningCandidates(g)
 	end
 	for i = 1, table.getn(g.loot) do Add(g.loot[i].winner, "win", true) end
 	if BG.me and BG.me ~= "" then Add(BG.me, "me", true) end
-	-- reservations of the prepared raid that was selected for this evening
+	-- everybody who reserved an item (SR) for the prepared raid of this evening took part: the live data of the selected raid
+	-- (session), the saved state of a raid that is not selected (snap) and the SR list that came in with the raid code (sr)
 	local pr = PreparedFor(g.first)
-	local sess = BananaLoot_DB and BananaLoot_DB.session
-	if pr and sess and type(sess.playerReservedItems) == "table" and BananaLoot_DB.selectedPreparedRaid == pr.id then
-		for nm in pairs(sess.playerReservedItems) do Add(nm, "reserved", true) end
+	local function FromState(st)
+		if type(st) ~= "table" then return end
+		if type(st.playerReservedItems) == "table" then
+			for nm in pairs(st.playerReservedItems) do Add(nm, "reserved", true) end
+		end
+		if type(st.reservations) == "table" then
+			for _, res in pairs(st.reservations) do
+				if type(res) == "table" and type(res.players) == "table" then
+					for nm in pairs(res.players) do Add(nm, "reserved", true) end
+				end
+			end
+		end
+	end
+	if pr then
+		if type(pr.sr) == "table" then
+			for nm in pairs(pr.sr) do Add(nm, "reserved", true) end
+		end
+		FromState(pr.snap)
+		if BananaLoot_DB and BananaLoot_DB.selectedPreparedRaid == pr.id then FromState(BananaLoot_DB.session) end
 	end
 	-- the group the officer stands in right now (evening that just happened)
 	if GetNumRaidMembers and GetRaidRosterInfo and time() - g.last < 6 * 3600 then
