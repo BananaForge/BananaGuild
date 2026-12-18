@@ -3,6 +3,11 @@
 Die Version steht in `BananaGuild.toc` (`## Version`) und wird im Fenster rechts unten angezeigt.
 Bei jeder Änderung am Addon wird sie hochgezählt.
 
+## 2.9.0
+- **Neu: "Raid nachtragen ..." im Reiter Raids & Teilnehmer** (nur Offiziere). Wird in BananaLoot Beute vergeben, ohne dass "Raid starten / beenden" benutzt wurde, steht sie im Beute-Log, aber in keinem Raid, und der Raid fehlt in der Raid-Zählung. Der Knopf (mit der Zahl der betroffenen Abende) öffnet ein Fenster: Die Beute-Einträge werden zu **Abenden** zusammengefasst (Pause bis 90 Minuten, mindestens 3 Einträge, nicht schon von einem Raid abgedeckt). Pro Abend sind **Ort** (aus dem vorbereiteten Raid von BananaLoot, zum Beispiel "Zul'Gurub") und **Teilnehmer** vorbereitet: Gewinner der Beute, Spieler mit Reservierung, du als Raidleiter und deine aktuelle Raidgruppe. Du kannst den Ort ändern, Haken setzen oder entfernen und Namen von Hand hinzufügen. "Als Raid eintragen" legt den Raid samt Beute an und schickt ihn an die anderen Offiziere, "Abend ignorieren" blendet ihn aus.
+- Ein nachgetragener Raid zählt wie jeder andere (ab der Mindestdauer, Raider Check, Raids & Teilnehmer).
+- Passend dazu warnt BananaLoot 3.77, wenn Beute vergeben wird und kein Raid läuft.
+
 ## 2.8.0
 - **Neu: Reiter "Raids & Teilnehmer"** (links unter "Mitglieder & Twinks"). Alles, was BananaLoot zu den Raids weiß, zum Auswerten:
   - **Ansicht "Raids":** jeder aufgezeichnete Raid, neueste zuerst, mit Datum (Wochentag), Uhrzeit, **Ort** (Name des Raids), Dauer und Teilnehmerzahl. Raids unter der Mindestdauer sind grau. Rechts steht der gewählte Raid: Start und Ende, Ort, Dauer, Teilnehmer (mit Rang oder "Gast" und der Raid-Zahl des Spielers, in Klassenfarbe), der **Loot** (Item, Gewinner, Art MS/OS/TM/RR/SR), die **Raid Rolls** und wie viele SR+ erhöht wurden.

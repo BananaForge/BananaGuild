@@ -232,6 +232,10 @@ function Tab.Refresh()
 	local f1, f2 = p.bRaids:GetFontString(), p.bPlayers:GetFontString()
 	if f1 then if Tab.view == "raids" then f1:SetTextColor(1, 0.82, 0) else f1:SetTextColor(1, 1, 1) end end
 	if f2 then if Tab.view == "players" then f2:SetTextColor(1, 0.82, 0) else f2:SetTextColor(1, 1, 1) end end
+	local nEv = table.getn(BG.Raider.LootEvenings())
+	p.addBtn:SetText(BG.T("rta_btn", nEv))
+	if Tab.view == "raids" then p.addBtn:Show() else p.addBtn:Hide() end
+	if nEv > 0 then p.addBtn:Enable() else p.addBtn:Disable() end
 	if Tab.view == "players" then
 		p.chk:Show() p.chkText:Show() p.sortBtn:Show()
 		p.sortBtn:SetText(BG.T("rt_sort", BG.T("rt_sort_" .. Tab.sort)))
@@ -264,7 +268,6 @@ function Tab.Refresh()
 	p.summary:SetText(BG.T("rt_summary", table.getn(raids), nCounted, BG.db.raider.minMinutes, nPlayers))
 end
 
---------------------------------------------------------------------- build
 
 local function Cell(row, x, w, justify)
 	local fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -274,6 +277,213 @@ local function Cell(row, x, w, justify)
 	fs:SetJustifyH(justify or "LEFT")
 	return fs
 end
+
+--------------------------------------------------------------------- window: add a raid from the loot log ("Raid nachtragen")
+
+local AW, AH = 560, 490
+local addWin
+
+Tab.add = { evenings = {}, sel = 1, cand = {} }
+
+local function PickEvening(i)
+	local a = Tab.add
+	a.sel = i
+	local g = a.evenings[i]
+	a.cand = g and BG.Raider.EveningCandidates(g) or {}
+	if addWin then
+		addWin.place:SetText(g and g.place or "")
+		addWin.place:SetCursorPosition(0)
+	end
+end
+
+function Tab.RefreshAdd()
+	if not addWin or not addWin:IsShown() then return end
+	local a = Tab.add
+	a.evenings = BG.Raider.LootEvenings()
+	if a.sel > table.getn(a.evenings) then a.sel = 1 end
+	if not a.cand or table.getn(a.cand) == 0 or addWin.lastFirst ~= (a.evenings[a.sel] and a.evenings[a.sel].first) then
+		PickEvening(a.sel)
+		addWin.lastFirst = a.evenings[a.sel] and a.evenings[a.sel].first
+	end
+	addWin.title:SetText(BG.T("rta_title"))
+	addWin.sub:SetText(BG.T("rta_sub"))
+	addWin.lblEv:SetText(BG.T("rta_evenings"))
+	addWin.lblPlace:SetText(BG.T("rta_place"))
+	addWin.lblWho:SetText(BG.T("rta_who"))
+	addWin.btnAdd:SetText(BG.T("rta_btn_add"))
+	addWin.btnIgnore:SetText(BG.T("rta_btn_ignore"))
+	addWin.btnName:SetText(BG.T("rta_btn_name"))
+	addWin.evList.SetData(a.evenings)
+	addWin.whoList.SetData(a.cand)
+	local g = a.evenings[a.sel]
+	local nOn = 0
+	for i = 1, table.getn(a.cand) do if a.cand[i].on then nOn = nOn + 1 end end
+	if g then
+		local mins = (g.last + 300 - (g.first - 900)) / 60
+		local counted = mins >= (tonumber(BG.db.raider.minMinutes) or 60)
+		addWin.info:SetText(BG.T("rta_info", DayDate(g.first), Clock(g.first - 900), Clock(g.last + 300), g.n, nOn)
+			.. (counted and "" or ("  " .. RED .. BG.T("rt_short", BG.db.raider.minMinutes) .. "|r")))
+		addWin.btnAdd:Enable()
+		addWin.btnIgnore:Enable()
+	else
+		addWin.info:SetText(GRAY .. BG.T("rta_none") .. "|r")
+		addWin.btnAdd:Disable()
+		addWin.btnIgnore:Disable()
+	end
+end
+
+local WHY = { win = "rta_why_win", reserved = "rta_why_reserved", me = "rta_why_me", raid = "rta_why_raid", manual = "rta_why_manual" }
+
+local function BuildAdd()
+	local UI = BG.UI
+	addWin = CreateFrame("Frame", "BananaGuildRaidAdd", UIParent)
+	addWin:SetWidth(AW)
+	addWin:SetHeight(AH)
+	addWin:SetPoint("CENTER", UIParent, "CENTER", 0, 10)
+	addWin:SetFrameStrata("DIALOG")
+	addWin:EnableMouse(true)
+	addWin:SetMovable(true)
+	addWin:RegisterForDrag("LeftButton")
+	addWin:SetScript("OnDragStart", function() this:StartMoving() end)
+	addWin:SetScript("OnDragStop", function() this:StopMovingOrSizing() end)
+	BG.Backdrop(addWin, false, true)
+	addWin:SetToplevel(true)
+	addWin:Hide()
+	local close = CreateFrame("Button", Name("Close"), addWin, "UIPanelCloseButton")
+	close:SetPoint("TOPRIGHT", addWin, "TOPRIGHT", -2, -2)
+	close:SetScript("OnClick", function() addWin:Hide() end)
+
+	local function Text(x, y, font, w)
+		local fs = addWin:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
+		fs:SetPoint("TOPLEFT", addWin, "TOPLEFT", x, y)
+		fs:SetJustifyH("LEFT")
+		if w then fs:SetWidth(w) end
+		return fs
+	end
+	addWin.title = Text(16, -14, "GameFontNormalLarge", AW - 60)
+	addWin.sub = Text(16, -38, "GameFontHighlightSmall", AW - 32)
+	addWin.sub:SetHeight(28)
+	addWin.sub:SetJustifyV("TOP")
+
+	addWin.lblEv = Text(16, -72, "GameFontNormal", 300)
+	addWin.evList = UI.MakeList(addWin, 16, -90, AW - 32, 4, 18,
+		function(r)
+			r.c1 = Cell(r, 4, 150)
+			r.c2 = Cell(r, 156, 190)
+			r.c3 = Cell(r, 350, 150, "RIGHT")
+		end,
+		function(r, item)
+			r.c1:SetText(DayDate(item.first) .. " " .. Clock(item.first) .. "-" .. Clock(item.last))
+			r.c2:SetText((item.place and item.place ~= "") and item.place or (GRAY .. BG.T("rt_unknown") .. "|r"))
+			r.c3:SetText(GRAY .. BG.T("rta_loot", item.n) .. "|r")
+			local sel = (Tab.add.evenings[Tab.add.sel] == item)
+			r.bg:SetTexture(1, 0.82, 0, sel and 0.2 or 0)
+		end,
+		function(row, item, index)
+			if not item then return end
+			PickEvening(index)
+			addWin.lastFirst = item.first
+			Tab.RefreshAdd()
+		end)
+
+	addWin.info = Text(16, -176, "GameFontHighlightSmall", AW - 32)
+	addWin.lblPlace = Text(16, -198, "GameFontNormalSmall", 90)
+	addWin.place = CreateFrame("EditBox", Name("Edit"), addWin, "InputBoxTemplate")
+	addWin.place:SetWidth(230)
+	addWin.place:SetHeight(20)
+	addWin.place:SetPoint("TOPLEFT", addWin, "TOPLEFT", 110, -194)
+	addWin.place:SetAutoFocus(false)
+	addWin.place:SetMaxLetters(40)
+	addWin.place:SetScript("OnEnterPressed", function() this:ClearFocus() end)
+	addWin.place:SetScript("OnEscapePressed", function() this:ClearFocus() end)
+
+	addWin.lblWho = Text(16, -224, "GameFontNormal", 400)
+	addWin.whoList = UI.MakeList(addWin, 16, -242, AW - 32, 9, 18,
+		function(r)
+			r.chk = CreateFrame("CheckButton", Name("RowChk"), r, "UICheckButtonTemplate")
+			r.chk:SetWidth(18)
+			r.chk:SetHeight(18)
+			r.chk:SetPoint("LEFT", r, "LEFT", 2, 0)
+			r.chk:SetScript("OnClick", function()
+				local item = this:GetParent().item
+				if item then item.on = this:GetChecked() and true or false end
+				Tab.RefreshAdd()
+			end)
+			r.c1 = Cell(r, 26, 150)
+			r.c2 = Cell(r, 180, 200)
+		end,
+		function(r, item)
+			r.chk:SetChecked(item.on and 1 or nil)
+			r.c1:SetText(ColorOf(item.name) .. item.name .. "|r")
+			r.c2:SetText(GRAY .. BG.T(WHY[item.why] or "rta_why_manual") .. "|r")
+			r.bg:SetTexture(1, 1, 1, 0)
+		end,
+		nil)
+
+	addWin.nameEdit = CreateFrame("EditBox", Name("Edit"), addWin, "InputBoxTemplate")
+	addWin.nameEdit:SetWidth(170)
+	addWin.nameEdit:SetHeight(20)
+	addWin.nameEdit:SetPoint("TOPLEFT", addWin, "TOPLEFT", 22, -420)
+	addWin.nameEdit:SetAutoFocus(false)
+	addWin.nameEdit:SetMaxLetters(20)
+	local function AddName()
+		local nm = BG.NormName(addWin.nameEdit:GetText() or "")
+		if nm == "" then return end
+		for i = 1, table.getn(Tab.add.cand) do
+			if Tab.add.cand[i].name == nm then Tab.add.cand[i].on = true addWin.nameEdit:SetText("") Tab.RefreshAdd() return end
+		end
+		table.insert(Tab.add.cand, { name = nm, why = "manual", on = true })
+		addWin.nameEdit:SetText("")
+		Tab.RefreshAdd()
+	end
+	addWin.nameEdit:SetScript("OnEnterPressed", function() AddName() end)
+	addWin.nameEdit:SetScript("OnEscapePressed", function() this:ClearFocus() end)
+	addWin.btnName = BG.MakeButton(addWin, Name("Btn"), 150, 22, "")
+	addWin.btnName:SetPoint("LEFT", addWin.nameEdit, "RIGHT", 6, 0)
+	addWin.btnName:SetScript("OnClick", AddName)
+
+	addWin.btnAdd = BG.MakeButton(addWin, Name("Btn"), 180, 24, "")
+	addWin.btnAdd:SetPoint("TOPLEFT", addWin, "TOPLEFT", 16, -452)
+	addWin.btnAdd:SetScript("OnClick", function()
+		local a = Tab.add
+		local g = a.evenings[a.sel]
+		if not g then return end
+		local set, n = {}, 0
+		for i = 1, table.getn(a.cand) do
+			if a.cand[i].on then set[a.cand[i].name] = true n = n + 1 end
+		end
+		if n == 0 then BG.Print(BG.T("rta_nobody")) return end
+		BG.Raider.AddEvening(g, set, addWin.place:GetText())
+		BG.Print(BG.T("rta_done", n))
+		addWin.lastFirst = nil
+		Tab.add.cand = {}
+		Tab.RefreshAdd()
+		Tab.Refresh()
+	end)
+	addWin.btnIgnore = BG.MakeButton(addWin, Name("Btn"), 160, 24, "")
+	addWin.btnIgnore:SetPoint("LEFT", addWin.btnAdd, "RIGHT", 6, 0)
+	addWin.btnIgnore:SetScript("OnClick", function()
+		local g = Tab.add.evenings[Tab.add.sel]
+		if g then BG.Raider.IgnoreEvening(g) end
+		addWin.lastFirst = nil
+		Tab.add.cand = {}
+		Tab.RefreshAdd()
+		Tab.Refresh()
+	end)
+end
+
+function Tab.OpenAdd()
+	if not BG.Raider.IsOfficer or not BG.Raider.IsOfficer() then BG.Print(BG.T("rta_noright")) return end
+	if not addWin then BuildAdd() end
+	addWin.lastFirst = nil
+	Tab.add.cand = {}
+	Tab.add.sel = 1
+	addWin:Show()
+	addWin:Raise()
+	Tab.RefreshAdd()
+end
+
+--------------------------------------------------------------------- build
 
 function Tab.Build(p)
 	local UI = BG.UI
@@ -306,6 +516,16 @@ function Tab.Build(p)
 		Tab.sort = SORTS[cur]
 		Tab.Refresh()
 	end)
+
+	p.addBtn = BG.MakeButton(p, Name("Btn"), 176, 22, "")
+	p.addBtn:SetPoint("TOPLEFT", p, "TOPLEFT", 420, -3)
+	p.addBtn:SetScript("OnClick", function() Tab.OpenAdd() end)
+	p.addBtn:SetScript("OnEnter", function()
+		GameTooltip:SetOwner(this, "ANCHOR_BOTTOMLEFT")
+		GameTooltip:SetText(BG.T("rta_tip"), 1, 1, 1, 1, 1)
+		GameTooltip:Show()
+	end)
+	p.addBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
 	-- left: raids or players
 	p.left = UI.MakeList(p, 0, -30, 300, 21, 18,

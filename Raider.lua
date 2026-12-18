@@ -245,6 +245,128 @@ function Rdr.ImportLoot()
 	return added
 end
 
+--------------------------------------------------------------------- raids without a BananaLoot raid session ("Raid nachtragen")
+-- Loot that was awarded while no raid was running in BananaLoot ("Raid starten" / "Raid beenden" were not used) is in the loot
+-- log but in no raid record. The awards are grouped into evenings (up to 90 minutes between two awards); an evening that is
+-- not covered by a recorded raid can be added by an officer: the place comes from the prepared raid of BananaLoot, the
+-- participants are the winners and the players with a reservation, the officer adds and removes names before it is saved.
+
+local EVENING_GAP = 5400
+local EVENING_MIN_LOOT = 3
+
+local function PreparedFor(first)
+	local list = BananaLoot_DB and BananaLoot_DB.preparedRaids
+	if type(list) ~= "table" then return nil end
+	local best
+	for _, pr in pairs(list) do
+		if type(pr) == "table" and tonumber(pr.created) and pr.created <= first + 3600 and first - pr.created < 86400 then
+			if not best or pr.created > best.created then best = pr end
+		end
+	end
+	return best
+end
+
+-- "Zul'Gurub 17.12.26" -> "Zul'Gurub"
+local function PlaceName(pr)
+	if not pr or type(pr.name) ~= "string" then return nil end
+	local n = string.gsub(pr.name, "%s+%d+%.%d+%.%d+$", "")
+	n = Clean(n)
+	if n == "" then return nil end
+	return n
+end
+
+local function Covered(first, last)
+	local list = R().raids
+	for i = 1, table.getn(list) do
+		local r = list[i]
+		local rs, re = r.t, r.t + (r.d or 0) * 60
+		if first <= re + 3600 and last >= rs - 3600 then return true end
+	end
+	return false
+end
+
+-- evenings of the loot log that belong to no raid, newest first: { first, last, loot = { {ts,item,winner,pool} }, place, n }
+function Rdr.LootEvenings()
+	local log = BananaLoot_DB and BananaLoot_DB.log
+	if type(log) ~= "table" then return {} end
+	local items = {}
+	for k = 1, table.getn(log) do
+		local e = log[k]
+		local ts = type(e) == "table" and e.winner and LogTime(e)
+		if ts then table.insert(items, { ts = ts, item = Clean(e.item), winner = BG.NormName(e.winner), pool = Clean(e.pool or "SR") }) end
+	end
+	table.sort(items, function(a, b) return a.ts < b.ts end)
+	local groups, cur = {}, nil
+	for i = 1, table.getn(items) do
+		local it = items[i]
+		if not cur or it.ts - cur.last > EVENING_GAP then
+			cur = { first = it.ts, last = it.ts, loot = {} }
+			table.insert(groups, cur)
+		end
+		table.insert(cur.loot, it)
+		cur.last = it.ts
+	end
+	local out = {}
+	local ignored = R().ignored or {}
+	for i = table.getn(groups), 1, -1 do
+		local g = groups[i]
+		if table.getn(g.loot) >= EVENING_MIN_LOOT and not ignored[g.first] and not Covered(g.first, g.last) then
+			g.place = PlaceName(PreparedFor(g.first))
+			g.n = table.getn(g.loot)
+			table.insert(out, g)
+		end
+	end
+	return out
+end
+
+-- names that probably took part: { { name, why, on } }. why: win | reserved | me | raid
+function Rdr.EveningCandidates(g)
+	local out, seen = {}, {}
+	local function Add(nm, why, on)
+		nm = BG.NormName(nm or "")
+		if nm == "" or seen[nm] then return end
+		seen[nm] = true
+		table.insert(out, { name = nm, why = why, on = on })
+	end
+	for i = 1, table.getn(g.loot) do Add(g.loot[i].winner, "win", true) end
+	if BG.me and BG.me ~= "" then Add(BG.me, "me", true) end
+	-- reservations of the prepared raid that was selected for this evening
+	local pr = PreparedFor(g.first)
+	local sess = BananaLoot_DB and BananaLoot_DB.session
+	if pr and sess and type(sess.playerReservedItems) == "table" and BananaLoot_DB.selectedPreparedRaid == pr.id then
+		for nm in pairs(sess.playerReservedItems) do Add(nm, "reserved", true) end
+	end
+	-- the group the officer stands in right now (evening that just happened)
+	if GetNumRaidMembers and GetRaidRosterInfo and time() - g.last < 6 * 3600 then
+		for i = 1, GetNumRaidMembers() or 0 do
+			local nm = GetRaidRosterInfo(i)
+			if nm then Add(nm, "raid", true) end
+		end
+	end
+	table.sort(out, function(a, b) return a.name < b.name end)
+	return out
+end
+
+-- writes the evening as a raid record (and the loot of the evening); names = set of participants. Returns the record
+function Rdr.AddEvening(g, names, place)
+	local start = g.first - 900
+	local mins = (g.last + 300 - start) / 60
+	local _, rec = Rdr.AddRaid(start, mins, names, { place = Clean(place or "") })
+	for i = 1, table.getn(g.loot) do Rdr.AddLoot(rec, g.loot[i]) end
+	rec.fromLog = true
+	if IsOfficer() then Rdr.Queue(rec) end
+	Rdr.Refresh()
+	return rec
+end
+
+function Rdr.IsOfficer() return IsOfficer() end
+
+function Rdr.IgnoreEvening(g)
+	local r = R()
+	r.ignored = r.ignored or {}
+	r.ignored[g.first] = true
+end
+
 local function LootSig()
 	local h = BananaLoot_DB and BananaLoot_DB.raidHistory
 	if type(h) ~= "table" then return "none" end
