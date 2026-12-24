@@ -142,7 +142,12 @@ function ST.Run()
 		for i = 1, BG.VariantCount(kind) do
 			local t = db.variants[kind] and db.variants[kind][i] or ""
 			if BG.Trim(t) ~= "" then filled = filled + 1 end
-			local n = string.len(BG.Fill(t, { name = "Playername", level = 60 }))
+			-- with example values for every placeholder; the invisible markers of the stand texts print nothing
+			local filled = BG.Fill(t, { name = "Playername", level = 60, klassen = "Tanks, Heiler und Magier", klassen_oder = "Tanks, Heiler oder Magier",
+				klasse = "Magier", klasse_akk = "Magier", raids = "Kara 10, ZG und MC", raidsdran = "ZG und MC", raidtag = "Donnerstag ab 20 Uhr",
+				raidtags = "donnerstags ab 20 Uhr", raidzeit = "ab 20 Uhr", liegt = "liegen", ist = "sind", community = "", freiwillig = "", addons = "" })
+			filled = string.gsub(filled, "%s+", " ")
+			local n = string.len(BG.Trim(filled))
 			if n > longest then longest = n end
 		end
 		if filled == 0 then table.insert(emptyKinds, kind) end
@@ -223,7 +228,10 @@ function ST.Run()
 	-- 12. locale parity
 	local missing = {}
 	for k in pairs(BG.L.en) do if BG.L.de[k] == nil then table.insert(missing, "de:" .. k) end end
-	for k in pairs(BG.L.de) do if BG.L.en[k] == nil then table.insert(missing, "en:" .. k) end end
+	-- the default texts (def_*) and the old defaults used for migrations (old*) exist in German only on purpose
+	for k in pairs(BG.L.de) do
+		if BG.L.en[k] == nil and string.sub(k, 1, 4) ~= "def_" and string.sub(k, 1, 3) ~= "old" then table.insert(missing, "en:" .. k) end
+	end
 	if table.getn(missing) > 0 then Add("WARN", BG.T("st_locale"), table.concat(missing, ", "))
 	else Add("OK", BG.T("st_locale"), "") end
 

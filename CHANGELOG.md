@@ -3,6 +3,9 @@
 Die Version steht in `BananaGuild.toc` (`## Version`) und wird im Fenster rechts unten angezeigt.
 Bei jeder Änderung am Addon wird sie hochgezählt.
 
+## 2.9.2
+- **Selbsttest genauer:** "Längste Vorlage" füllt jetzt alle Platzhalter (Klassen, Raids, Raidtag ...) mit Beispielwerten und ignoriert die unsichtbaren Marker der Stand-Texte, statt unaufgelöste `{...}` mitzuzählen (das meldete fälschlich "zu lang, 273 Zeichen"). Der Vergleich DE/EN überspringt die Standardtexte (`def_*`) und die alten Standardtexte (`old*`), die absichtlich nur deutsch vorhanden sind (vorher eine Warnung mit hunderten Schlüsseln).
+
 ## 2.9.1
 - **Raid nachtragen: alle mit einer Reservierung sind dabei.** Als Teilnehmer werden jetzt alle Spieler vorbereitet (und angehakt), die für den Raid des Abends einen SR gesetzt haben: aus dem Live-Stand des gewählten Raids, aus dem gesicherten Stand eines nicht gewählten Raids und aus der SR-Liste, die über den Raid-Code hereingekommen ist.
 
