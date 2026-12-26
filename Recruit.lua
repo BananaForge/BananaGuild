@@ -12,6 +12,12 @@ local BG = BananaGuild
 local Recruit = {}
 BG.Recruit = Recruit
 
+-- Namen anderer Spieler koennen im Forever-Client "geheime Werte" sein (Vergleich wirft Fehler): dann nil
+local function NotSecret(v)
+	if issecretvalue and issecretvalue(v) then return nil end
+	return v
+end
+
 Recruit.active    = false
 Recruit.startedAt = 0
 Recruit.nextPost  = 0
@@ -856,7 +862,7 @@ BG.OnInit(function()
 				pcall(Menu.ModifyMenu, tags[t], function(owner, root, ctx)
 					if not BG.db or not BG.db.features.rightClickInvite then return end
 					if CanGuildInvite and not CanGuildInvite() then return end
-					local name = ctx and (ctx.name or (ctx.unit and UnitName(ctx.unit)))
+					local name = ctx and (NotSecret(ctx.name) or (ctx.unit and NotSecret(UnitName(ctx.unit))))
 					if not name or name == "" or name == BG.me then return end
 					root:CreateButton(BG.T("menu_invite"), function() BG.Invite(BG.NormName(name)) end)
 				end)
