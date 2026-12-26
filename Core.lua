@@ -533,7 +533,7 @@ BG.loginHooks = {}
 BG.timers = {}
 BG.tickers = {}
 
-local frame = CreateFrame("Frame", "BananaGuildCoreFrame")
+local frame = BBCreateFrame("Frame", "BananaGuildCoreFrame")
 BG.frame = frame
 
 local function Fail(where, err)
@@ -668,6 +668,7 @@ end
 
 BG.On("CHAT_MSG_ADDON", function(prefix, msg, channel, sender)
 	if prefix ~= BG.PREFIX or not msg then return end
+	if BB_FOREVER and sender then sender = BG.NormName(sender) end   -- Forever: "Name-Realm" -> "Name"
 	if sender == BG.me then return end
 	local _, _, kind, rest = string.find(msg, "^(%a+);?(.*)$")
 	local fn = kind and BG.comm[kind]
@@ -838,6 +839,18 @@ local function Slash(msg)
 	elseif cmd == "selftest" or cmd == "test" then
 		BG.UI.Show("selftest")
 		BG.SelfTest.Run()
+	elseif cmd == "scale" then
+		if not BB_FOREVER then BG.Print("scale: nur im Forever-Client")
+		else
+			local v = tonumber(rest)
+			if string.lower(rest or "") == "reset" then BG.db.uiScale = nil BBApplyScale("BananaGuildDB")
+			elseif v and v >= 0.8 and v <= 1.6 then BG.db.uiScale = v BBApplyScale("BananaGuildDB") end
+			BG.Print("scale: " .. BBScaleValue("BananaGuildDB") .. " (0.8-1.6, reset)")
+		end
+	elseif cmd == "post" and BB_FOREVER then
+		BG.Recruit.manualPost = true
+		BG.Recruit.PostNow()
+		BG.Recruit.manualPost = nil
 	elseif cmd == "recruit" then
 		local sub = string.lower(rest or "")
 		if sub == "start" then BG.Recruit.Start() elseif sub == "stop" then BG.Recruit.Stop() else BG.UI.Show("recruit") end

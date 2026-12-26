@@ -161,7 +161,7 @@ end
 --------------------------------------------------------------------- build
 
 local function Build()
-	win = CreateFrame("Frame", "BananaGuildNoteWin", UIParent)
+	win = BBCreateFrame("Frame", "BananaGuildNoteWin", UIParent)
 	win:SetWidth(W)
 	win:SetHeight(H)
 	win:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
@@ -175,7 +175,7 @@ local function Build()
 	win:SetToplevel(true)
 	win:Hide()
 
-	local close = CreateFrame("Button", Name("Close"), win, "UIPanelCloseButton")
+	local close = BBCreateFrame("Button", Name("Close"), win, "UIPanelCloseButton")
 	close:SetPoint("TOPRIGHT", win, "TOPRIGHT", -2, -2)
 	close:SetScript("OnClick", function() win:Hide() end)
 
@@ -245,11 +245,11 @@ local function Build()
 		b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 		table.insert(win.profBtns, b)
 	end
-	win.noprofChk = CreateFrame("CheckButton", Name("Check"), win, "UICheckButtonTemplate")
+	win.noprofChk = BBCreateFrame("CheckButton", Name("Check"), win, "UICheckButtonTemplate")
 	win.noprofChk:SetWidth(24)
 	win.noprofChk:SetHeight(24)
 	win.noprofChk:SetPoint("TOPLEFT", win, "TOPLEFT", 12, -222)
-	win.noprofText = getglobal(win.noprofChk:GetName() .. "Text")
+	win.noprofText = BBGetGlobal(win.noprofChk:GetName() .. "Text")
 	win.noprofText:SetJustifyH("LEFT")
 	win.noprofText:SetWidth(300)
 	win.noprofChk:SetScript("OnClick", function()
@@ -308,7 +308,7 @@ local function Build()
 
 	-- own note (stays in the addon, synced to other BananaGuild users): saved when the window closes
 	win.intLbl = Text(win, 16, -340, "GameFontNormalSmall", W - 32)
-	win.intEdit = CreateFrame("EditBox", Name("IntEdit"), win, "InputBoxTemplate")
+	win.intEdit = BBCreateFrame("EditBox", Name("IntEdit"), win, "InputBoxTemplate")
 	win.intEdit:SetWidth(W - 44)
 	win.intEdit:SetHeight(20)
 	win.intEdit:SetPoint("TOPLEFT", win, "TOPLEFT", 20, -354)

@@ -63,11 +63,11 @@ end
 
 local function MakeCheck(panelKey, parent, x, y, labelKey, getv, setv, tipKey)
 	local name = NextName("Check")
-	local c = CreateFrame("CheckButton", name, parent, "UICheckButtonTemplate")
+	local c = BBCreateFrame("CheckButton", name, parent, "UICheckButtonTemplate")
 	c:SetWidth(24)
 	c:SetHeight(24)
 	c:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-	local fs = getglobal(name .. "Text")
+	local fs = BBGetGlobal(name .. "Text")
 	fs:SetJustifyH("LEFT")
 	fs:SetWidth(250)
 	Reg(fs, labelKey)
@@ -90,7 +90,7 @@ local function MakeCheck(panelKey, parent, x, y, labelKey, getv, setv, tipKey)
 end
 
 local function MakeEdit(panelKey, parent, x, y, w, getv, setv, maxl)
-	local e = CreateFrame("EditBox", NextName("Edit"), parent, "InputBoxTemplate")
+	local e = BBCreateFrame("EditBox", NextName("Edit"), parent, "InputBoxTemplate")
 	e:SetWidth(w)
 	e:SetHeight(20)
 	e:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
@@ -124,15 +124,15 @@ end
 
 -- multi-line text box with scrolling; get/set are functions
 local function MakeTextArea(panelKey, parent, x, y, w, h, getv, setv, maxl)
-	local box = CreateFrame("Frame", NextName("Area"), parent)
+	local box = BBCreateFrame("Frame", NextName("Area"), parent)
 	box:SetWidth(w)
 	box:SetHeight(h)
 	box:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
 	BG.Backdrop(box, false)
-	local sf = CreateFrame("ScrollFrame", NextName("AreaSF"), box, "UIPanelScrollFrameTemplate")
+	local sf = BBCreateFrame("ScrollFrame", NextName("AreaSF"), box, "UIPanelScrollFrameTemplate")
 	sf:SetPoint("TOPLEFT", box, "TOPLEFT", 8, -8)
 	sf:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -30, 8)
-	local eb = CreateFrame("EditBox", NextName("AreaEB"), sf)
+	local eb = BBCreateFrame("EditBox", NextName("AreaEB"), sf)
 	eb:SetMultiLine(true)
 	eb:SetAutoFocus(false)
 	eb:SetFontObject(GameFontHighlight)
@@ -177,7 +177,7 @@ end
 -- scrolling list. build(row) creates the cells, fill(row, item, index) fills them.
 local function MakeList(parent, x, y, w, rows, rh, build, fill, onClick)
 	local L = { rows = {}, offset = 0, data = {}, nrows = rows }
-	local f = CreateFrame("Frame", NextName("List"), parent)
+	local f = BBCreateFrame("Frame", NextName("List"), parent)
 	f:SetWidth(w)
 	f:SetHeight(rows * rh + 8)
 	f:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
@@ -185,7 +185,7 @@ local function MakeList(parent, x, y, w, rows, rh, build, fill, onClick)
 	f:SetBackdropColor(0, 0, 0, 0.55)
 	L.frame = f
 
-	local slider = CreateFrame("Slider", NextName("ListSlider"), f)
+	local slider = BBCreateFrame("Slider", NextName("ListSlider"), f)
 	slider:SetWidth(14)
 	slider:SetHeight(rows * rh)
 	slider:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -4)
@@ -229,7 +229,7 @@ local function MakeList(parent, x, y, w, rows, rh, build, fill, onClick)
 	f:SetScript("OnMouseWheel", Wheel)
 
 	for i = 1, rows do
-		local r = CreateFrame("Button", NextName("Row"), f)
+		local r = BBCreateFrame("Button", NextName("Row"), f)
 		r:SetWidth(w - 26)
 		r:SetHeight(rh)
 		r:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -4 - (i - 1) * rh)
@@ -307,7 +307,7 @@ local function BuildAddons(p)
 		local arrow = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 		arrow:SetPoint("LEFT", fs, "LEFT", (fs:GetStringWidth() or 30) + 4, 0)
 		p.hdr[col] = arrow
-		local b = CreateFrame("Button", NextName("Hdr"), p)
+		local b = BBCreateFrame("Button", NextName("Hdr"), p)
 		b:SetWidth(h[2])
 		b:SetHeight(16)
 		b:SetPoint("TOPLEFT", p, "TOPLEFT", h[1], -122)
@@ -375,7 +375,7 @@ local function BuildAddons(p)
 			end
 		end)
 	-- accounts (distinct mains) and chars (everybody in the guild)
-	local cb = CreateFrame("Button", NextName("Counts"), p)
+	local cb = BBCreateFrame("Button", NextName("Counts"), p)
 	cb:SetWidth(400)
 	cb:SetHeight(16)
 	cb:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -436)
@@ -424,7 +424,7 @@ local function BuildRecruit(p)
 	local db = BG.db
 	Label(p, "rec_header", 0, -2, "GameFontNormal")
 
-	local box = CreateFrame("Frame", NextName("Box"), p)
+	local box = BBCreateFrame("Frame", NextName("Box"), p)
 	box:SetWidth(596)
 	box:SetHeight(64)
 	box:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -24)
@@ -456,7 +456,9 @@ local function BuildRecruit(p)
 		function(v) db.recruit.skipCombat = v end)
 	local now = MakeButton(p, NextName("Btn"), "btn_postnow", 190, 22, function()
 		if not BG.db.features.recruit then BG.Print(BG.T("feature_off")) return end
+		BG.Recruit.manualPost = true
 		BG.Recruit.PostNow()
+		BG.Recruit.manualPost = nil
 	end)
 	now:SetPoint("TOPLEFT", p, "TOPLEFT", 400, -128)
 	Tooltip(now, "tip_postnow")
@@ -490,7 +492,7 @@ local function BuildRecruit(p)
 		local c = MakeCheck("recruit", p, col * 200, -278 - row * 24, "class_" .. key,
 			function() return db.wanted.classes[key] end,
 			function(v) if not BG.Recruit.SetWanted("classes", key, v) then UI.UpdateWanted() end end)
-		local fs = getglobal(c:GetName() .. "Text")
+		local fs = BBGetGlobal(c:GetName() .. "Text")
 		fs:SetTextColor(BG.Notes.ClassColor(key))
 		table.insert(p.wantedChecks, c)
 	end
@@ -730,7 +732,7 @@ local function BuildTexts(p)
 		local kinds = TEXT_GROUPS[g][2]
 		for i = 1, table.getn(kinds) do
 			local k = kinds[i] -- Lua 5.0: closures share the loop variable, so copy it into a local
-			local b = CreateFrame("Button", NextName("Side"), p)
+			local b = BBCreateFrame("Button", NextName("Side"), p)
 			b:SetWidth(172)
 			b:SetHeight(12)
 			b:SetPoint("TOPLEFT", p, "TOPLEFT", 0, y)
@@ -763,7 +765,7 @@ local function BuildTexts(p)
 	local ROWW = 396
 	for i = 1, TROWS do
 		local idx = i
-		local r = CreateFrame("Button", NextName("TRow"), p)
+		local r = BBCreateFrame("Button", NextName("TRow"), p)
 		r:SetWidth(ROWW)
 		r:SetHeight(TROWH - 2)
 		r:SetPoint("TOPLEFT", p, "TOPLEFT", TX, -72 - (i - 1) * TROWH)
@@ -788,7 +790,7 @@ local function BuildTexts(p)
 		p.rows[i] = r
 	end
 	p.offset = 0
-	p.slider = CreateFrame("Slider", NextName("TSlider"), p)
+	p.slider = BBCreateFrame("Slider", NextName("TSlider"), p)
 	p.slider:SetWidth(14)
 	p.slider:SetHeight(TROWS * TROWH - 2)
 	p.slider:SetPoint("TOPLEFT", p, "TOPLEFT", TX + ROWW + 2, -72)
@@ -1031,17 +1033,17 @@ local function BuildMembers(p)
 	local cOnline = MakeCheck("members", p, 318, -24, "chk_online",
 		function() return UI.onlyOnline end,
 		function(v) UI.onlyOnline = v UI.Refresh("members") end)
-	getglobal(cOnline:GetName() .. "Text"):SetWidth(72)
+	BBGetGlobal(cOnline:GetName() .. "Text"):SetWidth(72)
 	local cNote = MakeCheck("members", p, 418, -24, "chk_unassigned",
 		function() return UI.onlyUnassigned end,
 		function(v) UI.onlyUnassigned = v UI.Refresh("members") end)
-	getglobal(cNote:GetName() .. "Text"):SetWidth(130)
+	BBGetGlobal(cNote:GetName() .. "Text"):SetWidth(130)
 	p.cOnline, p.cNote = cOnline, cNote
 	-- "by join date" view: only members offline for at least N days
 	p.cOff = MakeCheck("members", p, 318, -24, "chk_offline_from",
 		function() return UI.offlineOnly end,
 		function(v) UI.offlineOnly = v UI.Refresh("members") end)
-	getglobal(p.cOff:GetName() .. "Text"):SetWidth(72)
+	BBGetGlobal(p.cOff:GetName() .. "Text"):SetWidth(72)
 	p.offDays = MakeEdit(nil, p, 410, -24, 36, function() return UI.minOffline end, function(t)
 		local n = tonumber(t)
 		if n and n >= 0 then UI.minOffline = n UI.Refresh("members") end
@@ -1054,7 +1056,7 @@ local function BuildMembers(p)
 	p.hdrBtns = {}
 	for i = 1, table.getn(hdr) do
 		local key = hdr[i][1] -- local per iteration (Lua 5.0 closures share the loop variable)
-		local hb = CreateFrame("Button", NextName("Sort"), p)
+		local hb = BBCreateFrame("Button", NextName("Sort"), p)
 		hb:SetHeight(14)
 		local fs = hb:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 		fs:SetPoint("LEFT", hb, "LEFT", 0, 0)
@@ -1076,7 +1078,7 @@ local function BuildMembers(p)
 	end
 	p.list = MakeList(p, 0, -68, 344, 18, 18,
 		function(r)
-			r.mark = CreateFrame("CheckButton", NextName("RowMark"), r, "UICheckButtonTemplate")
+			r.mark = BBCreateFrame("CheckButton", NextName("RowMark"), r, "UICheckButtonTemplate")
 			r.mark:SetWidth(18)
 			r.mark:SetHeight(18)
 			r.mark:SetPoint("LEFT", r, "LEFT", 0, 0)
@@ -1157,7 +1159,7 @@ local function BuildMembers(p)
 		end)
 
 	-- detail panel: everything comes from the guild note, the note window edits it
-	local d = CreateFrame("Frame", NextName("Detail"), p)
+	local d = BBCreateFrame("Frame", NextName("Detail"), p)
 	d:SetWidth(246)
 	d:SetHeight(348)
 	d:SetPoint("TOPLEFT", p, "TOPLEFT", 350, -54)
@@ -1428,7 +1430,7 @@ end
 function UI.OpenMemberMenu(name)
 	if name == BG.me then return end
 	if not menu then
-		menu = CreateFrame("Frame", "BananaGuildMemberMenu", UIParent)
+		menu = BBCreateFrame("Frame", "BananaGuildMemberMenu", UIParent)
 		menu:SetWidth(210)
 		menu:SetHeight(138)
 		menu:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -1897,13 +1899,13 @@ end
 
 local function BuildSettings(root)
 	local db = BG.db
-	local p = CreateFrame("Frame", NextName("SetGeneral"), root)
+	local p = BBCreateFrame("Frame", NextName("SetGeneral"), root)
 	p:SetAllPoints(root)
-	local qp = CreateFrame("Frame", NextName("SetQuiet"), root)
+	local qp = BBCreateFrame("Frame", NextName("SetQuiet"), root)
 	qp:SetAllPoints(root)
-	local pp = CreateFrame("Frame", NextName("SetPromo"), root)
+	local pp = BBCreateFrame("Frame", NextName("SetPromo"), root)
 	pp:SetAllPoints(root)
-	local dp = CreateFrame("Frame", NextName("SetData"), root)
+	local dp = BBCreateFrame("Frame", NextName("SetData"), root)
 	dp:SetAllPoints(root)
 	root.pages = { general = p, quiet = qp, promo = pp, data = dp }
 	root.btnPromo = MakeButton(root, NextName("Btn"), "btn_set_promo", 110, 20, function() UI.SettingsPage("promo") end)
@@ -2185,7 +2187,7 @@ local function BuildActivity(p)
 		table.insert(p.heatWidgets, fs)
 		p.cells[d] = {}
 		for h = 0, 23 do
-			local c = CreateFrame("Frame", nil, p)
+			local c = BBCreateFrame("Frame", nil, p)
 			c:SetWidth(CELL_W)
 			c:SetHeight(CELL_H)
 			c:SetPoint("TOPLEFT", p, "TOPLEFT", GRID_X + h * PITCH_X, GRID_Y - d * PITCH_Y)
@@ -2232,7 +2234,7 @@ local function BuildActivity(p)
 	p.nowText:SetPoint("TOPLEFT", p, "TOPLEFT", 300, -254)
 	table.insert(p.heatWidgets, p.nowText)
 	-- evaluation box
-	local box = CreateFrame("Frame", nil, p)
+	local box = BBCreateFrame("Frame", nil, p)
 	box:SetWidth(596)
 	box:SetHeight(96)
 	box:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -280)
@@ -2381,7 +2383,7 @@ end
 
 function UI.Build()
 	if main then return end
-	main = CreateFrame("Frame", "BananaGuildFrame", UIParent)
+	main = BBCreateFrame("Frame", "BananaGuildFrame", UIParent)
 	main:SetWidth(780)
 	main:SetHeight(560)
 	main:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
@@ -2413,11 +2415,11 @@ function UI.Build()
 	main.sub = main:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	main.sub:SetPoint("TOPLEFT", main, "TOPLEFT", 92, -50)
 
-	local close = CreateFrame("Button", "BananaGuildFrameClose", main, "UIPanelCloseButton")
+	local close = BBCreateFrame("Button", "BananaGuildFrameClose", main, "UIPanelCloseButton")
 	close:SetPoint("TOPRIGHT", main, "TOPRIGHT", -8, -8)
 
 	-- support heart + language switch (top right) - same pattern as BananaCraft / BananaBank / BananaLootline
-	local infoBtn = CreateFrame("Button", "BananaGuildSupportBtn", main)
+	local infoBtn = BBCreateFrame("Button", "BananaGuildSupportBtn", main)
 	infoBtn:SetWidth(16)
 	infoBtn:SetHeight(16)
 	infoBtn:SetPoint("RIGHT", close, "LEFT", -2, 0)
@@ -2441,7 +2443,7 @@ function UI.Build()
 	main.infoBtn = infoBtn
 
 	local function LangButton(code, label, anchorTo, xoff)
-		local lb = CreateFrame("Button", "BananaGuildLang" .. string.upper(code), main)
+		local lb = BBCreateFrame("Button", "BananaGuildLang" .. string.upper(code), main)
 		lb:SetWidth(22)
 		lb:SetHeight(16)
 		lb:SetPoint("RIGHT", anchorTo, "LEFT", xoff, 0)
@@ -2471,7 +2473,7 @@ function UI.Build()
 
 	-- panels
 	for key, builder in pairs(BUILDERS) do
-		local p = CreateFrame("Frame", "BananaGuildPanel" .. key, main)
+		local p = BBCreateFrame("Frame", "BananaGuildPanel" .. key, main)
 		p:SetWidth(596)
 		p:SetHeight(440)
 		p:SetPoint("TOPLEFT", main, "TOPLEFT", 168, -84)
@@ -2513,7 +2515,7 @@ end
 function UI.ToggleSupport()
 	local tf = UI.support
 	if not tf then
-		tf = CreateFrame("Frame", "BananaGuildSupport", UIParent)
+		tf = BBCreateFrame("Frame", "BananaGuildSupport", UIParent)
 		tf:SetWidth(340)
 		tf:SetHeight(275)
 		tf:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
@@ -2530,7 +2532,7 @@ function UI.ToggleSupport()
 		tt:SetPoint("TOP", tf, "TOP", 0, -18)
 		Reg(tt, "support_title")
 
-		local tclose = CreateFrame("Button", nil, tf, "UIPanelCloseButton")
+		local tclose = BBCreateFrame("Button", nil, tf, "UIPanelCloseButton")
 		tclose:SetPoint("TOPRIGHT", tf, "TOPRIGHT", -6, -6)
 
 		local body = tf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -2545,7 +2547,7 @@ function UI.ToggleSupport()
 		Reg(nameLabel, "lbl_character")
 
 		-- selectable box so the name can be copied with Ctrl+C
-		local nameBox = CreateFrame("EditBox", nil, tf, "InputBoxTemplate")
+		local nameBox = BBCreateFrame("EditBox", nil, tf, "InputBoxTemplate")
 		nameBox:SetWidth(150)
 		nameBox:SetHeight(20)
 		nameBox:SetPoint("LEFT", nameLabel, "RIGHT", 12, 0)
@@ -2564,7 +2566,7 @@ function UI.ToggleSupport()
 		hint:SetJustifyH("LEFT")
 		tf.hint = hint
 
-		local mailBtn = CreateFrame("Button", nil, tf, "UIPanelButtonTemplate")
+		local mailBtn = BBCreateFrame("Button", nil, tf, "UIPanelButtonTemplate")
 		mailBtn:SetWidth(150)
 		mailBtn:SetHeight(24)
 		mailBtn:SetPoint("BOTTOMLEFT", tf, "BOTTOMLEFT", 24, 22)
@@ -2584,7 +2586,7 @@ function UI.ToggleSupport()
 		end)
 		tf.mailBtn = mailBtn
 
-		local okBtn = CreateFrame("Button", nil, tf, "UIPanelButtonTemplate")
+		local okBtn = BBCreateFrame("Button", nil, tf, "UIPanelButtonTemplate")
 		okBtn:SetWidth(110)
 		okBtn:SetHeight(24)
 		okBtn:SetPoint("BOTTOMRIGHT", tf, "BOTTOMRIGHT", -24, 22)
@@ -2607,6 +2609,11 @@ local function PlaceMinimap()
 	if not mm then return end
 	local a = math.rad(BG.db.minimap.angle or 200)
 	mm:ClearAllPoints()
+	if BB_FOREVER and Minimap and Minimap.GetWidth then
+		local r = Minimap:GetWidth() / 2 + 10
+		mm:SetPoint("CENTER", Minimap, "CENTER", math.cos(a) * r, math.sin(a) * r)
+		return
+	end
 	mm:SetPoint("TOPLEFT", Minimap, "TOPLEFT", 52 - (80 * math.cos(a)), (80 * math.sin(a)) - 52)
 end
 
@@ -2616,7 +2623,7 @@ function UI.UpdateMinimap()
 end
 
 local function BuildMinimap()
-	mm = CreateFrame("Button", "BananaGuildMinimapButton", Minimap)
+	mm = BBCreateFrame("Button", "BananaGuildMinimapButton", Minimap)
 	mm:SetWidth(32)
 	mm:SetHeight(32)
 	mm:SetFrameStrata("MEDIUM")
@@ -2625,13 +2632,24 @@ local function BuildMinimap()
 	mm:RegisterForDrag("LeftButton")
 	local icon = mm:CreateTexture(nil, "BACKGROUND")
 	icon:SetTexture(BG.LOGO)
-	icon:SetWidth(22)
-	icon:SetHeight(22)
-	icon:SetPoint("CENTER", mm, "CENTER", 0, 0)
 	local border = mm:CreateTexture(nil, "OVERLAY")
 	border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-	border:SetWidth(54)
-	border:SetHeight(54)
+	if BB_FOREVER then
+		-- Forever: Rahmen 50x50, Symbol mittig im Ring (wie bei den anderen Minimap-Knoepfen)
+		mm:SetWidth(31)
+		mm:SetHeight(31)
+		icon:SetWidth(19)
+		icon:SetHeight(19)
+		icon:SetPoint("TOPLEFT", mm, "TOPLEFT", 6, -6)
+		border:SetWidth(50)
+		border:SetHeight(50)
+	else
+		icon:SetWidth(22)
+		icon:SetHeight(22)
+		icon:SetPoint("CENTER", mm, "CENTER", 0, 0)
+		border:SetWidth(54)
+		border:SetHeight(54)
+	end
 	border:SetPoint("TOPLEFT", mm, "TOPLEFT", 0, 0)
 	mm:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
 	mm:SetScript("OnClick", function()
@@ -2643,6 +2661,14 @@ local function BuildMinimap()
 	end)
 	mm:SetScript("OnDragStart", function()
 		this:SetScript("OnUpdate", function()
+			if BB_FOREVER then
+				local mx, my = Minimap:GetCenter()
+				local cx, cy = GetCursorPosition()
+				local sc = Minimap:GetEffectiveScale()
+				BG.db.minimap.angle = math.deg(math.atan2(cy / sc - my, cx / sc - mx))
+				PlaceMinimap()
+				return
+			end
 			local xpos, ypos = GetCursorPosition()
 			local xmin, ymin = Minimap:GetLeft(), Minimap:GetBottom()
 			xpos = xmin - xpos / UIParent:GetScale() + 70

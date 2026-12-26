@@ -12,7 +12,7 @@ local function Add(status, name, detail)
 	table.insert(ST.results, { s = status, n = name, d = detail or "" })
 end
 
-local function HasFn(name) return type(getglobal(name)) == "function" end
+local function HasFn(name) return type(BBGetGlobal(name)) == "function" end
 
 local function CheckApi()
 	local need = {
@@ -209,7 +209,9 @@ function ST.Run()
 	else Add("WARN", BG.T("st_scanner"), BG.T("st_scanner_bad")) end
 
 	-- 11. chat menu
-	if UnitPopupButtons and UnitPopupButtons["BG_GUILD_INVITE"] then
+	if BB_FOREVER then
+		if BG.hookedForeverMenu then Add("OK", BG.T("st_menu"), "Menu.ModifyMenu") else Add("WARN", BG.T("st_menu"), BG.T("st_menu_bad")) end
+	elseif UnitPopupButtons and UnitPopupButtons["BG_GUILD_INVITE"] then
 		local found = false
 		local menu = UnitPopupMenus and UnitPopupMenus["FRIEND"]
 		if menu then for i = 1, table.getn(menu) do if menu[i] == "BG_GUILD_INVITE" then found = true end end end

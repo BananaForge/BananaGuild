@@ -143,7 +143,7 @@ end
 
 local function VerParts(v)
 	local t = {}
-	for n in string.gfind(v or "", "%d+") do table.insert(t, tonumber(n)) end
+	for n in BBgfind(v or "", "%d+") do table.insert(t, tonumber(n)) end
 	return t
 end
 

@@ -185,8 +185,8 @@ end
 -- The promote / demote calls differ between clients: 1.12 FrameXML uses GuildPromoteByName / GuildDemoteByName,
 -- some clients GuildPromote(name) / GuildDemote(name). Last resort: the slash command handlers of the chat frame.
 local function FindFn(byName, plain, slash)
-	if type(getglobal(byName)) == "function" then return getglobal(byName), byName end
-	if type(getglobal(plain)) == "function" then return getglobal(plain), plain end
+	if type(BBGetGlobal(byName)) == "function" then return BBGetGlobal(byName), byName end
+	if type(BBGetGlobal(plain)) == "function" then return BBGetGlobal(plain), plain end
 	if SlashCmdList and type(SlashCmdList[slash]) == "function" then return SlashCmdList[slash], "/g" .. string.lower(string.sub(slash, 7)) end
 	return nil
 end
@@ -307,6 +307,7 @@ function Promo.BankWhisper(name)
 end
 
 local function Done(cur, ok, rankNow)
+	if BBRankClose then BBRankClose() end
 	Promo.busy[cur.name] = nil
 	Promo.cur = nil
 	local up = cur.dir < 0
@@ -330,7 +331,7 @@ local function Done(cur, ok, rankNow)
 end
 
 -- one tick per second
-local function Tick()
+local function Tick(input)
 	if not Promo.cur then
 		local q = table.remove(Promo.queue, 1)
 		if not q then return end
@@ -360,6 +361,17 @@ local function Tick()
 			Done(cur, false, info.rank)
 			return
 		end
+		if BB_FOREVER and BBRankMacro then
+			-- C_GuildInfo.Promote/Demote sind fuer Addons gesperrt (ADDON_ACTION_FORBIDDEN): ein sicherer Knopf fuehrt /gpromote bzw. /gdemote als Makro aus
+			if not cur.macroAsked then
+				cur.macroAsked = true
+				-- ein Fenster fuer alle Schritte; je Rang ein Knopf, ein Klick = ein Rang (mehrere Zeilen in einem Makro fuehrt der Client nicht aus)
+				BBRankMacro(cur.name, up, math.abs(cur.toIdx - idx), cur.to,
+					function() cur.wait = true cur.macro = true cur.lastIdx = (BG.roster[cur.name] and BG.roster[cur.name].rankIndex or idx) cur.t0 = GetTime() cur.poll = GetTime() if GuildRoster then GuildRoster() end end,
+					function() Done(cur, false, info.rank) end)
+			end
+			return
+		end
 		cur.wait = true
 		cur.lastIdx = idx
 		cur.t0 = GetTime()
@@ -372,7 +384,11 @@ local function Tick()
 		end
 		if GuildRoster then GuildRoster() end
 	else
-		if idx ~= cur.lastIdx then
+		if cur.macro then
+			if idx ~= cur.lastIdx then cur.wait = false cur.macro = nil if BBRankAdvance then BBRankAdvance() end Promo.Refresh()
+			elseif GetTime() - cur.t0 > 10 then Done(cur, false, info.rank)
+			elseif GetTime() - cur.poll >= 2 then cur.poll = GetTime() if GuildRoster then GuildRoster() end end
+		elseif idx ~= cur.lastIdx then
 			cur.wait = false -- the rank changed: next step (or done) on the next tick
 			Promo.Refresh()
 		elseif GetTime() - cur.t0 > 15 then
@@ -385,7 +401,8 @@ local function Tick()
 end
 
 BG.OnLogin(function()
-	BG.Ticker("promorun", 1, Tick)
+	Promo.Tick = Tick
+	BG.Ticker("promorun", 1, function() Tick() end)
 	-- reminder: once per day, only for people who may promote
 	BG.After(40, function() Promo.Remind() end)
 	BG.Ticker("promoremind", 300, function() Promo.Remind() end)
@@ -502,7 +519,7 @@ local function Name(prefix)
 end
 
 local function Build()
-	win = CreateFrame("Frame", "BananaGuildPromoWin", UIParent)
+	win = BBCreateFrame("Frame", "BananaGuildPromoWin", UIParent)
 	win:SetWidth(W)
 	win:SetHeight(-SOONY + 76 + 56)
 	win:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
@@ -515,7 +532,7 @@ local function Build()
 	BG.Backdrop(win, false, true)
 	win:SetToplevel(true)
 	win:Hide()
-	local close = CreateFrame("Button", Name("Close"), win, "UIPanelCloseButton")
+	local close = BBCreateFrame("Button", Name("Close"), win, "UIPanelCloseButton")
 	close:SetPoint("TOPRIGHT", win, "TOPRIGHT", -2, -2)
 	close:SetScript("OnClick", function() win:Hide() end)
 
@@ -541,7 +558,7 @@ local function Build()
 	win.offset = 0
 	local ROWW = W - 32 - 20   -- room for the scroll bar
 	for i = 1, ROWS do
-		local row = CreateFrame("Frame", Name("Row"), win)
+		local row = BBCreateFrame("Frame", Name("Row"), win)
 		row:SetWidth(ROWW)
 		row:SetHeight(ROWH - 4)
 		row:SetPoint("TOPLEFT", win, "TOPLEFT", 16, LISTY - (i - 1) * ROWH)
@@ -577,7 +594,7 @@ local function Build()
 		win.rows[i] = row
 	end
 	-- scroll bar (more members than rows)
-	win.slider = CreateFrame("Slider", Name("Slider"), win)
+	win.slider = BBCreateFrame("Slider", Name("Slider"), win)
 	win.slider:SetWidth(14)
 	win.slider:SetHeight(ROWS * ROWH - 4)
 	win.slider:SetPoint("TOPRIGHT", win, "TOPRIGHT", -16, LISTY)
@@ -824,7 +841,7 @@ function BG.Dropdown(parent, x, y, w, onPick, maxRows)
 	local id = dropCounter
 	local b = BG.MakeButton(parent, "BananaGuildDrop" .. id, w, 22, "")
 	b:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-	local lf = CreateFrame("Frame", "BananaGuildDropList" .. id, parent)
+	local lf = BBCreateFrame("Frame", "BananaGuildDropList" .. id, parent)
 	lf:SetFrameStrata("FULLSCREEN_DIALOG")
 	lf:SetWidth(w + 8)
 	BG.Backdrop(lf, false, true)
@@ -836,7 +853,7 @@ function BG.Dropdown(parent, x, y, w, onPick, maxRows)
 	b.offset = 0
 	lf.rows = {}
 
-	local slider = CreateFrame("Slider", "BananaGuildDropSlider" .. id, lf)
+	local slider = BBCreateFrame("Slider", "BananaGuildDropSlider" .. id, lf)
 	slider:SetWidth(14)
 	slider:SetPoint("TOPRIGHT", lf, "TOPRIGHT", -4, -4)
 	slider:EnableMouse(true)
@@ -858,7 +875,7 @@ function BG.Dropdown(parent, x, y, w, onPick, maxRows)
 		for i = 1, vis do
 			local r = lf.rows[i]
 			if not r then
-				r = CreateFrame("Button", "BananaGuildDropRow" .. id .. "_" .. i, lf)
+				r = BBCreateFrame("Button", "BananaGuildDropRow" .. id .. "_" .. i, lf)
 				r:SetHeight(20)
 				r.bg = r:CreateTexture(nil, "BACKGROUND")
 				r.bg:SetAllPoints(r)
@@ -948,7 +965,7 @@ local function Ranks2()
 end
 
 local function BuildChange()
-	cw = CreateFrame("Frame", "BananaGuildChangeWin", UIParent)
+	cw = BBCreateFrame("Frame", "BananaGuildChangeWin", UIParent)
 	cw:SetWidth(CW)
 	cw:SetHeight(386)
 	cw:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
@@ -961,7 +978,7 @@ local function BuildChange()
 	BG.Backdrop(cw, false, true)
 	cw:SetToplevel(true)
 	cw:Hide()
-	local close = CreateFrame("Button", Name("CClose"), cw, "UIPanelCloseButton")
+	local close = BBCreateFrame("Button", Name("CClose"), cw, "UIPanelCloseButton")
 	close:SetPoint("TOPRIGHT", cw, "TOPRIGHT", -2, -2)
 	close:SetScript("OnClick", function() cw:Hide() end)
 	cw.title = cw:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
@@ -981,11 +998,11 @@ local function BuildChange()
 
 	cw.rows = {}
 	for i = 1, CROWS do
-		local row = CreateFrame("Frame", Name("CRow"), cw)
+		local row = BBCreateFrame("Frame", Name("CRow"), cw)
 		row:SetWidth(CW - 32)
 		row:SetHeight(24)
 		row:SetPoint("TOPLEFT", cw, "TOPLEFT", 16, -84 - (i - 1) * 24)
-		row.chk = CreateFrame("CheckButton", Name("CChk"), row, "UICheckButtonTemplate")
+		row.chk = BBCreateFrame("CheckButton", Name("CChk"), row, "UICheckButtonTemplate")
 		row.chk:SetWidth(22)
 		row.chk:SetHeight(22)
 		row.chk:SetPoint("LEFT", row, "LEFT", 0, 0)
@@ -1013,12 +1030,12 @@ local function BuildChange()
 	cw.pageFs = cw:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 	cw.pageFs:SetPoint("LEFT", cw.next, "RIGHT", 8, 0)
 
-	cw.confirm = CreateFrame("CheckButton", Name("CConfirm"), cw, "UICheckButtonTemplate")
+	cw.confirm = BBCreateFrame("CheckButton", Name("CConfirm"), cw, "UICheckButtonTemplate")
 	cw.confirm:SetWidth(24)
 	cw.confirm:SetHeight(24)
 	cw.confirm:SetPoint("TOPLEFT", cw, "TOPLEFT", 12, -312)
 	cw.confirm:SetScript("OnClick", function() Promo.RefreshChange() end)
-	cw.confirmText = getglobal(cw.confirm:GetName() .. "Text")
+	cw.confirmText = BBGetGlobal(cw.confirm:GetName() .. "Text")
 	cw.confirmText:SetJustifyH("LEFT")
 	cw.confirmText:SetWidth(CW - 60)
 

@@ -1,4 +1,4 @@
-# BananaGuild – Gildenmanager (WoW 1.12 / OctoWoW)
+# BananaGuild – Gildenmanager (WoW 1.12 / OctoWoW und Forever-Client)
 
 Dashboard für Gildenleitung & Recruiting. / Dashboard for guild leaders & recruiting.
 
@@ -9,6 +9,21 @@ GitHub-Link zum Installieren: **https://github.com/bananaforge/bananaguild**
 Der Ordnername ist egal (`BananaGuild`, `bananaguild`, `BananaGuild-main` …) – das Addon findet ihn selbst. Falls nichts passiert: `/bgd` tippen, es meldet dann, was nicht geladen wurde.
 
 Ingame: `/bgd` (oder `/bananaguild`, oder Minimap-Button). **Als Erstes unter Einstellungen > Gilde deinen Discord-Link und den Gildennamen eintragen!**
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Addons & Analytics](screenshots/addons.png) | ![Mitglieder & Twinks](screenshots/members.png) |
+| *Addons & Analytics: wer nutzt welches Addon* | *Mitglieder, Mains & Twinks* |
+| ![Neuling Check](screenshots/newcomer-check.png) | ![Aktivität](screenshots/activity.png) |
+| *Neuling Check: wer kann befördert werden* | *Aktivität der Gilde als Heatmap* |
+| ![Gildensuche](screenshots/recruiting.png) | ![Unser Stand](screenshots/our-standing.png) |
+| *Automatische Gildensuche* | *Unser Stand: fließt in die Suchtexte ein* |
+| ![Raids](screenshots/raids.png) | ![Spieler](screenshots/raid-players.png) |
+| *Raids mit Teilnehmern und Loot* | *Raids und Loot je Spieler* |
+
+*Die Namen der Mitglieder sind verpixelt.*
 
 ## Funktionen
 
@@ -70,7 +85,9 @@ Main/Twink, Berufe, Spec und Zweit-Spec stehen **im Addon**, nicht mehr in der G
 
 ## Technik / Kompatibilität
 
-Reines Lua 5.0 / Interface 11200 (kein `#`, `%`, `string.match`, …). Unsichtbare Nachrichten nutzen **nie** das Zeichen `|` (Chat-Escape), sondern `;`.
+Ein Addon für beide Clients: `BananaGuild.toc` (1.12, Interface 11200) und `BananaGuild_Mainline.toc` / `_Camelot.toc` (Forever, Interface 16001). Welcher Client läuft, erkennt das Addon selbst.
+
+Reines Lua 5.0 (kein `#`, `%`, `string.match`, …). Unsichtbare Nachrichten nutzen **nie** das Zeichen `|` (Chat-Escape), sondern `;`.
 
 Zusammenarbeit der Gilde: Gildensuche-Sperre = Herzschlag alle 45 s, gilt 110 s; wer zuerst gestartet hat, gewinnt. Level-Ups werden über den Gildenkanal sofort gemeldet (bei Nutzern) und sonst aus der Gildenliste erkannt (alle 20 s abgefragt).
 

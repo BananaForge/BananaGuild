@@ -3,6 +3,10 @@
 Die Version steht in `BananaGuild.toc` (`## Version`) und wird im Fenster rechts unten angezeigt.
 Bei jeder Änderung am Addon wird sie hochgezählt.
 
+## 2.9.3
+- **Ein Addon für beide Clients.** Derselbe Download läuft jetzt im 1.12er Client und im Forever-Client, das Addon erkennt selbst, wo es läuft. Im 1.12er Client ändert sich an der Bedienung nichts. Es sind neue Dateien dabei: WoW nach dem Update einmal ganz neu starten.
+- **Neuling Check bei allen Offizieren gleich:** Eintrittsdaten werden jetzt untereinander abgeglichen. Ein echtes Datum schlägt ein geschätztes ("ca."), sonst gilt das frühere.
+
 ## 2.9.2
 - **Selbsttest genauer:** "Längste Vorlage" füllt jetzt alle Platzhalter (Klassen, Raids, Raidtag ...) mit Beispielwerten und ignoriert die unsichtbaren Marker der Stand-Texte, statt unaufgelöste `{...}` mitzuzählen (das meldete fälschlich "zu lang, 273 Zeichen"). Der Vergleich DE/EN überspringt die Standardtexte (`def_*`) und die alten Standardtexte (`old*`), die absichtlich nur deutsch vorhanden sind (vorher eine Warnung mit hunderten Schlüsseln).
 

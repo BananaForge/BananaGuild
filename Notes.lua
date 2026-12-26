@@ -176,7 +176,7 @@ local function Trim(s) return (string.gsub(string.gsub(s, "^%s+", ""), "%s+$", "
 
 local function Tokens(s)
 	local out = {}
-	for t in string.gfind(s, "[^%+,/&%s]+") do table.insert(out, t) end
+	for t in BBgfind(s, "[^%+,/&%s]+") do table.insert(out, t) end
 	return out
 end
 
@@ -185,7 +185,7 @@ function Notes.Parse(note, classKey)
 	local r = { profs = {}, warn = {} }
 	if not note or Trim(note) == "" then return r end
 	local groups = {}
-	for g in string.gfind(note, "%[([^%]]*)%]") do table.insert(groups, Trim(g)) end
+	for g in BBgfind(note, "%[([^%]]*)%]") do table.insert(groups, Trim(g)) end
 	if table.getn(groups) == 0 then
 		table.insert(r.warn, { "nw_nogroup" })
 		return r
@@ -299,7 +299,7 @@ function Notes.BuildFor(name)
 	local d = BG.Data and BG.Data.Get(name)
 	local profs = {}
 	if d and d.profs and d.profs ~= "-" and d.profs ~= "" then
-		for code in string.gfind(d.profs, "[^%+]+") do table.insert(profs, code) end
+		for code in BBgfind(d.profs, "[^%+]+") do table.insert(profs, code) end
 	end
 	return (Notes.Build(kind, main, profs, d and d.spec))
 end
@@ -312,7 +312,7 @@ end
 local function RosterIndex(name)
 	local n = GetNumGuildMembers and GetNumGuildMembers(true) or 0
 	for i = 1, n do
-		if GetGuildRosterInfo(i) == name then return i end
+		if BBGuildRosterInfo(i) == name then return i end
 	end
 	return nil
 end

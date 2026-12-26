@@ -778,11 +778,11 @@ end
 
 local function Check(parent, x, y, textKey, get, set)
 	local name = Name("Chk")
-	local c = CreateFrame("CheckButton", name, parent, "UICheckButtonTemplate")
+	local c = BBCreateFrame("CheckButton", name, parent, "UICheckButtonTemplate")
 	c:SetWidth(24)
 	c:SetHeight(24)
 	c:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-	local fs = getglobal(name .. "Text")
+	local fs = BBGetGlobal(name .. "Text")
 	fs:SetJustifyH("LEFT")
 	fs:SetWidth(520)
 	fs:SetText(BG.T(textKey))
@@ -793,7 +793,7 @@ local function Check(parent, x, y, textKey, get, set)
 end
 
 local function Edit(parent, x, y, w, get, set, maxl)
-	local e = CreateFrame("EditBox", Name("Edit"), parent, "InputBoxTemplate")
+	local e = BBCreateFrame("EditBox", Name("Edit"), parent, "InputBoxTemplate")
 	e:SetWidth(w)
 	e:SetHeight(20)
 	e:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
@@ -839,7 +839,7 @@ local function Num(key, minv)
 end
 
 local function Build()
-	win = CreateFrame("Frame", "BananaGuildRaiderWin", UIParent)
+	win = BBCreateFrame("Frame", "BananaGuildRaiderWin", UIParent)
 	win:SetWidth(W)
 	win:SetHeight(LISTY * -1 + ROWS * ROWH + 110)
 	win:SetPoint("CENTER", UIParent, "CENTER", 0, 70)
@@ -852,7 +852,7 @@ local function Build()
 	BG.Backdrop(win, false, true)
 	win:SetToplevel(true)
 	win:Hide()
-	local close = CreateFrame("Button", Name("Close"), win, "UIPanelCloseButton")
+	local close = BBCreateFrame("Button", Name("Close"), win, "UIPanelCloseButton")
 	close:SetPoint("TOPRIGHT", win, "TOPRIGHT", -2, -2)
 	close:SetScript("OnClick", function() win:Hide() end)
 
@@ -878,12 +878,12 @@ local function Build()
 	win.body:SetJustifyV("TOP")
 
 	-- list view
-	win.list = CreateFrame("Frame", Name("List"), win)
+	win.list = BBCreateFrame("Frame", Name("List"), win)
 	win.list:SetAllPoints(win)
 	win.rows = {}
 	local ROWW = W - 32 - 20
 	for i = 1, ROWS do
-		local row = CreateFrame("Frame", Name("Row"), win.list)
+		local row = BBCreateFrame("Frame", Name("Row"), win.list)
 		row:SetWidth(ROWW)
 		row:SetHeight(ROWH - 4)
 		row:SetPoint("TOPLEFT", win, "TOPLEFT", 16, LISTY - (i - 1) * ROWH)
@@ -918,7 +918,7 @@ local function Build()
 		win.rows[i] = row
 	end
 	win.offset = 0
-	win.slider = CreateFrame("Slider", Name("Slider"), win.list)
+	win.slider = BBCreateFrame("Slider", Name("Slider"), win.list)
 	win.slider:SetWidth(14)
 	win.slider:SetHeight(ROWS * ROWH - 4)
 	win.slider:SetPoint("TOPRIGHT", win, "TOPRIGHT", -16, LISTY)
@@ -954,7 +954,7 @@ local function Build()
 	win.closeBtn:SetScript("OnClick", function() win:Hide() end)
 
 	-- settings view
-	local s = CreateFrame("Frame", Name("Set"), win)
+	local s = BBCreateFrame("Frame", Name("Set"), win)
 	s:SetAllPoints(win)
 	s.checks, s.edits = {}, {}
 	win.set = s

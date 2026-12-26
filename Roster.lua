@@ -52,7 +52,7 @@ local function Scan()
 	if n == 0 then return end
 	local new = {}
 	for i = 1, n do
-		local name, rank, rankIndex, level, class, zone, note, officernote, online, status = GetGuildRosterInfo(i)
+		local name, rank, rankIndex, level, class, zone, note, officernote, online, status = BBGuildRosterInfo(i)
 		if name then
 			-- how long has he been offline? (years, months, days, hours since the last login - where the client has it)
 			local offDays, offSrc
@@ -151,7 +151,7 @@ Roster.Compile = Compile
 local RULES = {}
 local function AddRule(kind, globalName, fallbacks)
 	local list = {}
-	local g = globalName and getglobal(globalName)
+	local g = globalName and BBGetGlobal(globalName)
 	if type(g) == "string" then table.insert(list, g) end
 	for i = 1, table.getn(fallbacks) do table.insert(list, fallbacks[i]) end
 	for i = 1, table.getn(list) do
@@ -215,7 +215,24 @@ end)
 --------------------------------------------------------------------- hook: remember who we invite
 
 BG.OnInit(function()
-	if GuildInviteByName and not BG.hookedInvite then
+	if BB_FOREVER then
+		-- Forever: Blizzard-Funktionen nie ersetzen, nur mitlesen
+		if hooksecurefunc and C_GuildInfo and C_GuildInfo.Invite and not BG.hookedInvite then
+			BG.hookedInvite = true
+			hooksecurefunc(C_GuildInfo, "Invite", function(name)
+				if name and name ~= "" and not BG.inInviteWrapper then
+					BG.pendingInvites = BG.pendingInvites or {}
+					local n = BG.NormName(name)
+					local old = BG.pendingInvites[n]
+					if not old or time() - (old.at or 0) > 60 then
+						BG.pendingInvites[n] = { by = UnitName("player"), at = time() }
+						BG.Send("I", n, UnitName("player"))
+						BG.AddLog("invite", UnitName("player"), n)
+					end
+				end
+			end)
+		end
+	elseif GuildInviteByName and not BG.hookedInvite then
 		BG.hookedInvite = true
 		local orig = GuildInviteByName
 		GuildInviteByName = function(name)
@@ -442,6 +459,22 @@ local function Encode(name)
 	if not c then return nil end
 	local flag = c.main and "t" or (c.isMain and "m" or "n")
 	return name .. ":" .. Enc(c.main) .. ":" .. flag .. ":" .. Enc(c.joined) .. ":" .. Enc(c.invitedBy) .. ":" .. tostring(c.ts or 1)
+		.. ((c.approx and c.joined) and ":a" or "") -- 7th field: the join date is only estimated (older versions ignore it)
+end
+
+-- Join dates: "ca." dates are only "first seen by this client", so every client had its own. Merge rule, the same everywhere:
+-- a real date beats an estimated one, of two estimated dates the earlier one counts.
+local function IsoDate(d) return d and string.find(d, "^%d%d%d%d%-%d%d%-%d%d$") and true or false end
+
+function Roster.MergeJoined(c, joined, approx)
+	if not IsoDate(joined) or joined > BG.Today() then return false end
+	if c.joined and c.joined ~= "" then
+		if not c.approx then return false end
+		if approx and (not IsoDate(c.joined) or joined >= c.joined) then return false end
+	end
+	c.joined = joined
+	c.approx = approx and true or nil
+	return true
 end
 
 Roster.heard = {}   -- name -> newest ts we saw on the wire (to suppress duplicate answers)
@@ -458,9 +491,15 @@ local function ApplyRecord(rec)
 	c = Char(name)
 	c.main = Dec(f[2])
 	c.isMain = (f[3] == "m") or nil
-	c.joined = Dec(f[4])
+	local joined = Dec(f[4])
+	-- estimated: marked as such, or (older versions) a record nobody ever touched (ts 1)
+	if joined and (f[7] == "a" or ts <= 1) then
+		Roster.MergeJoined(c, joined, true)
+	elseif joined then
+		c.joined = joined
+		c.approx = nil
+	end -- no date in the record: keep our own, otherwise the two weeks would start again
 	c.invitedBy = Dec(f[5])
-	c.approx = nil
 	c.ts = ts
 	return true
 end
@@ -606,11 +645,69 @@ function Roster.NewestTs()
 	return m
 end
 
+-- join dates of the members on the start rank (Neuling Check): "JQ" asks, "J;name:date:a|e;..." answers
+Roster.heardJ = {}
+
+local function JoinRecords()
+	local recs = {}
+	local names = {}
+	for name, info in pairs(BG.roster) do
+		if info.rank == BG.db.promo.from then table.insert(names, name) end
+	end
+	table.sort(names)
+	for i = 1, table.getn(names) do
+		local c = BG.db.chars[names[i]]
+		-- an estimate from today says nothing
+		if c and IsoDate(c.joined) and not (c.approx and c.joined == BG.Today()) then
+			local val = c.joined .. ":" .. (c.approx and "a" or "e")
+			-- skip what somebody else just sent, unless our date is better
+			local h = Roster.heardJ[names[i]]
+			if not h or (h.approx and (not c.approx or c.joined < h.joined)) then table.insert(recs, names[i] .. ":" .. val) end
+		end
+	end
+	return recs
+end
+
+function Roster.SendJoined()
+	if not BG.db.sync.accept or not MeTrusted() then return 0 end
+	local recs = JoinRecords()
+	if table.getn(recs) == 0 then return 0 end
+	return SendChunked("J", recs)
+end
+
+BG.OnComm("JQ", function(sender)
+	Roster.heardJ = {}
+	if not BG.db.sync.accept or not MeTrusted() then return end
+	BG.After(1 + math.random() * 5, function() Roster.SendJoined() end)
+end)
+
+BG.OnComm("J", function(sender, p)
+	if not Trusted(sender) then return end
+	local changed = false
+	for i = 1, table.getn(p) do
+		local f = BG.SplitBy(p[i], ":")
+		local name, joined, approx = BG.NormName(f[1] or ""), f[2], f[3] ~= "e"
+		if BG.roster[name] and IsoDate(joined) then
+			local h = Roster.heardJ[name]
+			if not h then h = {} Roster.heardJ[name] = h end
+			Roster.MergeJoined(h, joined, approx)
+			if Roster.MergeJoined(Char(name), joined, approx) then changed = true end
+		end
+	end
+	if changed then
+		if BG.Promo then BG.Promo.Refresh() end
+		if BG.UI and BG.UI.Refresh then BG.UI.Refresh("members") end
+	end
+end)
+
 -- somebody asks for everything newer than their newest stamps: "SQ;<newest char ts>;<history since>"
 BG.OnComm("SQ", function(sender, p)
 	if not BG.db.sync.accept or not MeTrusted() then return end
 	local since = tonumber(p[1]) or 0
 	local sinceLog = tonumber(p[2]) or 0
+	-- only what is sent from now on counts as "already answered" (the new client did not get the earlier answers)
+	Roster.heard = {}
+	Roster.heardLog = {}
 	local any = table.getn(LogCollect(sinceLog, false)) > 0
 	if not any then
 		for _, c in pairs(BG.db.chars) do
@@ -646,6 +743,10 @@ function Roster.RequestSync(manual)
 	if GuildRoster then GuildRoster() end
 	local sinceLog = manual and 0 or (BG.db.sync.logSince or 0)
 	BG.Send("SQ", manual and 0 or Roster.NewestTs(), sinceLog)
+	Roster.heardJ = {}
+	BG.Send("JQ")
+	-- after the answers: send back the dates where ours are better
+	BG.After(9, function() Roster.SendJoined() end)
 	local pushed = 0
 	if manual then
 		local all = {}

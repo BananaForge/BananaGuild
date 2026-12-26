@@ -50,7 +50,7 @@ function Data.Parsed(name, info)
 		if d.profs == "-" then
 			p.noprof = true
 		elseif d.profs and d.profs ~= "" then
-			for code in string.gfind(d.profs, "[^%+]+") do
+			for code in BBgfind(d.profs, "[^%+]+") do
 				local pr = BG.Notes.ProfByCode(code)
 				if pr then table.insert(p.profs, pr[1]) end
 			end
@@ -157,7 +157,7 @@ local function CleanProfs(s)
 	if not s then return nil end
 	if s == "-" then return "-" end
 	local out = {}
-	for code in string.gfind(s, "[^%+]+") do
+	for code in BBgfind(s, "[^%+]+") do
 		local pr = BG.Notes.ProfByCode(code)
 		if pr then table.insert(out, pr[1]) end
 	end

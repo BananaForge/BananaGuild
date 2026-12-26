@@ -368,6 +368,37 @@ function Recruit.PostText()
 	return BG.Fill(line, {})
 end
 
+-- sendet einen Beitrag, zaehlt ihn und laesst Guild_Forever.lua pruefen, ob er im Kanal ankommt
+function Recruit.SendPost(msg, id, inst, how)
+	if BG.SendChat(msg, "CHANNEL", id) then
+		Recruit.lastPost = time()
+		Recruit.posts = Recruit.posts + 1
+		BG.db.stats.posts = BG.db.stats.posts + 1
+		Recruit.lastChannelText = "/" .. id .. (inst and (" (" .. BG.T("rec_instance") .. ")") or "")
+		if BBPostWatch then BBPostWatch.Start(msg, how) end
+		return true
+	end
+	return false
+end
+
+-- Beitrag, der nicht automatisch gesendet werden darf: wartet auf den naechsten Klick/Tastendruck, sonst im Fenster auf einen Klick
+function Recruit.ClickPost(msg, id, inst)
+	if BG.db.foreverClickPost == "hook" and BBPostOnClick then
+		BBPostOnClick.Queue(msg, id, inst)
+		return true
+	end
+	BG.Popup.Push({
+		type = "recruitpost", key = "recruitpost", defer = false, big = true,
+		title = BG.T("fe_click_title"),
+		body = msg,
+		buttons = {
+			{ text = BG.T("fe_click_post"), tip = msg, fn = function() Recruit.SendPost(msg, id, inst, true) end },
+			{ text = BG.T("fe_click_later"), fn = function() end },
+		},
+	})
+	return true
+end
+
 function Recruit.PostNow()
 	local id, n, inst = Recruit.PickChannel()
 	if not id then
@@ -377,6 +408,11 @@ function Recruit.PostNow()
 	end
 	local msg = Recruit.PostText()
 	if not msg then Recruit.lastChannelText = BG.T("rec_nomsg") return false end
+	if BB_FOREVER then
+		if Recruit.manualPost then return Recruit.SendPost(msg, id, inst, true) end
+		if BG.db.foreverClickPost then return Recruit.ClickPost(msg, id, inst) end
+		return Recruit.SendPost(msg, id, inst, nil)
+	end
 	if BG.SendChat(msg, "CHANNEL", id) then
 		Recruit.lastPost = time()
 		Recruit.posts = Recruit.posts + 1
@@ -432,7 +468,7 @@ for i = 1, table.getn(EN_WORDS) do EN_SET[EN_WORDS[i]] = true end
 
 function Recruit.DetectLang(msg)
 	local de, en = 0, 0
-	for w in string.gfind(string.lower(msg or ""), "[%a\128-\255]+") do
+	for w in BBgfind(string.lower(msg or ""), "[%a\128-\255]+") do
 		if DE_SET[w] then de = de + 1 end
 		if EN_SET[w] then en = en + 1 end
 	end
@@ -587,10 +623,10 @@ end
 
 BG.On("CHAT_MSG_WHISPER", function(msg, sender)
 	local db = BG.db
-	if not db.features.whisperPopup or not sender or sender == BG.me then return end
+	if not db.features.whisperPopup or not sender or (BB_FOREVER and BG.NormName(sender) or sender) == BG.me then return end
 	local window = (tonumber(db.recruit.window) or 30) * 60
 	if not Recruit.active and (time() - Recruit.lastPost) > window then return end
-	if BG.Roster.IsMember(sender) then return end
+	if BG.Roster.IsMember(BB_FOREVER and BG.NormName(sender) or sender) then return end
 	local seen = Recruit.whisperSeen[sender]
 	if seen and time() - seen < 600 then return end
 	Recruit.whisperSeen[sender] = time()
@@ -646,7 +682,7 @@ end
 
 local function ScanChannels()
 	local set = {}
-	for n in string.gfind(BG.db.scanner.channels or "", "%d+") do set[tonumber(n)] = true end
+	for n in BBgfind(BG.db.scanner.channels or "", "%d+") do set[tonumber(n)] = true end
 	return set
 end
 
@@ -677,7 +713,7 @@ end
 
 BG.On("CHAT_MSG_CHANNEL", function(msg, author, language, chanFull, target, flags, zoneId, chanNum, chanName)
 	local db = BG.db
-	if not db.features.scanner or not msg or not author or author == BG.me then return end
+	if not db.features.scanner or not msg or not author or (BB_FOREVER and BG.NormName(author) or author) == BG.me then return end
 	if BananaPresence and string.sub(msg, 1, string.len(BananaPresence.MARK)) == BananaPresence.MARK then return end
 	local num = tonumber(chanNum)
 	if not num and chanFull then
@@ -687,7 +723,7 @@ BG.On("CHAT_MSG_CHANNEL", function(msg, author, language, chanFull, target, flag
 	if not num or not ScanChannels()[num] then return end
 	local lang = Recruit.Classify(msg)
 	if not lang then return end
-	if BG.Roster.IsMember(author) then return end
+	if BG.Roster.IsMember(BB_FOREVER and BG.NormName(author) or author) then return end
 	local p = db.prospects[author]
 	local cd = (tonumber(db.scanner.cooldown) or 30) * 60
 	if p and time() - p.t < cd then return end
@@ -811,6 +847,23 @@ function Recruit.RelabelMenu()
 end
 
 BG.OnInit(function()
+	if BB_FOREVER then
+		-- Forever: Eintrag ueber das Menue-System anhaengen (kein Ersetzen von Blizzard-Funktionen)
+		if Menu and Menu.ModifyMenu and not BG.hookedForeverMenu then
+			BG.hookedForeverMenu = true
+			local tags = { "MENU_UNIT_PLAYER", "MENU_UNIT_FRIEND", "MENU_UNIT_PARTY", "MENU_UNIT_RAID_PLAYER" }
+			for t = 1, table.getn(tags) do
+				pcall(Menu.ModifyMenu, tags[t], function(owner, root, ctx)
+					if not BG.db or not BG.db.features.rightClickInvite then return end
+					if CanGuildInvite and not CanGuildInvite() then return end
+					local name = ctx and (ctx.name or (ctx.unit and UnitName(ctx.unit)))
+					if not name or name == "" or name == BG.me then return end
+					root:CreateButton(BG.T("menu_invite"), function() BG.Invite(BG.NormName(name)) end)
+				end)
+			end
+		end
+		return
+	end
 	if not UnitPopupButtons or not UnitPopupMenus then return end
 	UnitPopupButtons[MENU_VALUE] = { text = BG.T("menu_invite"), dist = 0 }
 	local targets = { "FRIEND", "PLAYER" }
@@ -834,7 +887,7 @@ BG.OnInit(function()
 		local origClick = UnitPopup_OnClick
 		UnitPopup_OnClick = function()
 			if this and this.value == MENU_VALUE then
-				local dd = getglobal(UIDROPDOWNMENU_INIT_MENU)
+				local dd = BBGetGlobal(UIDROPDOWNMENU_INIT_MENU)
 				local name = dd and dd.name
 				if (not name or name == "") and dd and dd.unit then name = UnitName(dd.unit) end
 				if name and name ~= "" then BG.Invite(BG.NormName(name)) end
@@ -850,7 +903,7 @@ BG.OnInit(function()
 		UnitPopup_HideButtons = function()
 			origHide()
 			local ok = pcall(function()
-				local dd = getglobal(UIDROPDOWNMENU_INIT_MENU)
+				local dd = BBGetGlobal(UIDROPDOWNMENU_INIT_MENU)
 				local menu = dd and UnitPopupMenus[dd.which]
 				if not menu then return end
 				local hide = (not BG.db.features.rightClickInvite) or (CanGuildInvite and not CanGuildInvite())

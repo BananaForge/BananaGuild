@@ -49,7 +49,7 @@ end
 BG.Backdrop = Backdrop
 
 local function Button(parent, name, w, h, text)
-	local b = CreateFrame("Button", name, parent, "UIPanelButtonTemplate")
+	local b = BBCreateFrame("Button", name, parent, "UIPanelButtonTemplate")
 	b:SetWidth(w)
 	b:SetHeight(h)
 	b:SetText(text or "")
@@ -66,7 +66,7 @@ local pf
 local BTN_W, BTN_H, GAP, POP_W = 158, 26, 8, 540
 
 local function BuildPopup()
-	pf = CreateFrame("Frame", "BananaGuildPopup", UIParent)
+	pf = BBCreateFrame("Frame", "BananaGuildPopup", UIParent)
 	pf:SetWidth(POP_W)
 	pf:SetHeight(200)
 	pf:SetPoint("CENTER", UIParent, "CENTER", 0, 160)
@@ -95,7 +95,7 @@ local function BuildPopup()
 	pf.body:SetHeight(66)
 	pf.body:SetJustifyH("LEFT")
 	pf.body:SetJustifyV("TOP")
-	local close = CreateFrame("Button", "BananaGuildPopupClose", pf, "UIPanelCloseButton")
+	local close = BBCreateFrame("Button", "BananaGuildPopupClose", pf, "UIPanelCloseButton")
 	close:SetPoint("TOPRIGHT", pf, "TOPRIGHT", -2, -2)
 	close:SetScript("OnClick", function() Popup.Next() end)
 	pf.buttons = {}
